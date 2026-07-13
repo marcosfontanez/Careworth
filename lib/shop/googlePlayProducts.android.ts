@@ -16,11 +16,28 @@ export type GooglePlayLaunchProduct = {
   label: string;
 };
 
+/** Borders listed in Google Play Console (non-consumable one-time products). */
+export const GOOGLE_PLAY_BORDER_PRODUCTS: readonly GooglePlayLaunchProduct[] = [
+  {
+    productId: 'com.pulseverse.border.shark_week_2026.android',
+    kind: 'non_consumable',
+    catalogSlug: 'border-shark-week-2026',
+    label: 'Shark Week 2026 border',
+  },
+  {
+    productId: 'com.pulseverse.border.world_chocolate_day_2026.android',
+    kind: 'non_consumable',
+    catalogSlug: 'border-world-chocolate-day-2026-charity',
+    label: 'World Chocolate Day 2026 charity border',
+  },
+] as const;
+
 /** Launch set — create these SKUs in Play Console before testing purchases. */
 export const GOOGLE_PLAY_LAUNCH_PRODUCTS: readonly GooglePlayLaunchProduct[] = [
   { productId: 'sparks_100', kind: 'consumable', catalogSlug: 'sparks-100', label: '100 Sparks' },
   { productId: 'sparks_500', kind: 'consumable', catalogSlug: 'sparks-500', label: '500 Sparks' },
   { productId: 'sparks_1200', kind: 'consumable', catalogSlug: 'sparks-1200', label: '1,200 Sparks' },
+  ...GOOGLE_PLAY_BORDER_PRODUCTS,
 ] as const;
 
 export const GOOGLE_PLAY_LAUNCH_PRODUCT_IDS = GOOGLE_PLAY_LAUNCH_PRODUCTS.map((p) => p.productId);
@@ -33,6 +50,7 @@ export const GOOGLE_PLAY_PREFETCH_PRODUCT_IDS = [
   'com.pulseverse.sparks.1200.android',
   'com.pulseverse.sparks.2500.android',
   'com.pulseverse.sparks.6500.android',
+  'com.pulseverse.border.class_of_2026.android',
 ] as const;
 
 const consumableIds = new Set(
