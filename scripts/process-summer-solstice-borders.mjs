@@ -6,8 +6,12 @@
  *   npm install sharp --save-dev   # if not installed (see scripts/load-sharp.mjs)
  *   node scripts/process-summer-solstice-borders.mjs <folderContainingExports>
  *
- * Expects filenames containing Apr_30__2026__10_46_29 with suffixes __1__ → gold, __2__ → bronze,
- * __3__ → silver (export batch order from chat).
+ * Expects filenames containing Apr_30__2026__10_46_29 with suffixes __1__ → gold, __2__ → silver,
+ * __3__ → bronze (export batch order — do not swap 2/3; prior mix-up landed wrong PNGs in app).
+ *
+ * IMPORTANT: Silver uses light metallic pixels that match the aggressive bg heuristic — running
+ * this script on silver will erase the ring body. Use scripts/process-june-2026-leaderboard-borders.mjs
+ * for June leaderboard PNGs (silver uses dark-matte-only background removal).
  *
  * After running, update lib/pulseRingRasterAssets.ts constants printed below if needed.
  */
@@ -239,11 +243,11 @@ function pickExports(folder) {
   const preferred = names.filter((n) => n.includes('b9a68b78cf3811a4f96ba3ccece53ea2'));
   if (preferred.length >= 3) names = preferred;
   const gold = names.find((n) => n.includes('PM__1_'));
-  const bronze = names.find((n) => n.includes('PM__2_'));
-  const silver = names.find((n) => n.includes('PM__3_'));
+  const silver = names.find((n) => n.includes('PM__2_'));
+  const bronze = names.find((n) => n.includes('PM__3_'));
   if (!gold || !silver || !bronze) {
     throw new Error(
-      `Need three PNGs (__1__ gold, __2__ bronze, __3__ silver) in ${folder}; found: ${names.join(', ') || '(none)'}`,
+      `Need three PNGs (__1__ gold, __2__ silver, __3__ bronze) in ${folder}; found: ${names.join(', ') || '(none)'}`,
     );
   }
   return {

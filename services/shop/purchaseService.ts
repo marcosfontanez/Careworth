@@ -3,6 +3,7 @@ import { buildBorderRewardMetadata } from '@/lib/rewardDelivery/buildBorderMetad
 import { rewardDeliveryDebug } from '@/lib/rewardDelivery/debugLog';
 import { isFreeShopBorder } from '@/lib/shop/catalogUtils';
 import type { ShopItemRow } from '@/lib/shop/types';
+import { platformRateLimitUserMessage } from '@/lib/platformRateLimit';
 import {
   initIapConnection,
   platformPrefix,
@@ -19,8 +20,10 @@ import {
   applyLegacyAndroidStoreAliases,
 } from '@/lib/shop/legacyAndroidSkus';
 import { Platform } from 'react-native';
+import { restorePurchasesUnavailableMessage } from '@/lib/platformStoreCopy';
 import { iapDiag, IAP_EVENTS } from '@/lib/shop/iapDiagnostics';
 import { shouldTreatFulfillmentAsGranted } from '@/lib/shop/iapPurchaseGuards';
+import { SPARK_PACK_NO_PENDING_MESSAGE } from '@/lib/shop/sparkPackNoPendingMessage';
 import { shopQueriesService } from '@/services/shop/shopQueries';
 import { rewardDeliveriesService } from '@/services/supabase/rewardDeliveries';
 import { supabase } from '@/lib/supabase';
@@ -29,6 +32,7 @@ import {
   rpcEconomyClaimFreeShopBorder,
   rpcEconomyEquipBorder,
   rpcEconomySendCreatorGift,
+  rpcEconomyUnlockBorderWithDiamonds,
 } from '@/services/shop/economyRpc';
 
 export type PurchaseOutcome =
@@ -230,8 +234,7 @@ export const purchaseService = {
     return {
       ok: false,
       code: 'NO_PENDING',
-      message:
-        'Google Play did not return your purchase token. Open Play Store → Profile → Payments & subscriptions → Budget & history, confirm the charge, then try again. If Sparks still do not appear, contact support with your order number (do not buy again).',
+      message: SPARK_PACK_NO_PENDING_MESSAGE || 'No pending purchase was found to recover.',
     };
   },
 
@@ -310,6 +313,63 @@ export const purchaseService = {
     await native.finalize();
     iapDiag(IAP_EVENTS.IAP_FULFILLMENT_SUCCESS, { shopItemId: item.id });
     iapDiag(IAP_EVENTS.IAP_LOADING_CLEARED, { flow: 'fulfill_border_self', shopItemId: item.id });
+    return { ok: true, data: res.data as Record<string, unknown> };
+  },
+
+  async purchaseThemePack(item: ShopItemRow, opts?: PurchaseProgressOptions): Promise<PurchaseOutcome> {
+    const emit = (s: IapPurchaseStage) => {
+      try { opts?.onStage?.(s); } catch { /* UI errors never block purchase */ }
+    };
+    if (item.type !== 'bundle') {
+      return { ok: false, code: 'ITEM_TYPE_MISMATCH', message: 'This product is not a theme pack.' };
+    }
+
+    const platform = platformPrefix();
+    const sku =
+      platform === 'ios' ? item.store_product_id_ios : item.store_product_id_android;
+    if (!sku?.trim()) {
+      return { ok: false, code: 'MISSING_SKU', message: 'Product is not configured for this platform.' };
+    }
+
+    const native = await purchaseSku({ sku: sku.trim(), isConsumable: false, onStage: emit });
+    if (!native.ok) {
+      return { ok: false, code: native.code, message: native.message };
+    }
+
+    emit('validating');
+    iapDiag(IAP_EVENTS.IAP_FULFILLMENT_START, { action: 'fulfill_theme_pack', shopItemId: item.id });
+
+    const body: PulseShopRequest = {
+      action: 'fulfill_theme_pack',
+      shop_item_id: item.id,
+      platform,
+      receipt:
+        platform === 'ios'
+          ? { ios: { jws: native.receiptPayload } }
+          : {
+              android: {
+                purchase_token: native.receiptPayload,
+                product_id: native.productId || item.store_product_id_android || undefined,
+              },
+            },
+    };
+
+    const res = await invokePulseShopFulfillment(body);
+    if (!res.ok) {
+      emit('failed');
+      iapDiag(IAP_EVENTS.IAP_FULFILLMENT_ERROR, { code: res.error.code, shopItemId: item.id });
+      return {
+        ok: false,
+        code: res.error.code,
+        message: res.error.message,
+        details: res.error.details,
+      };
+    }
+
+    emit('fulfilled');
+    await native.finalize();
+    iapDiag(IAP_EVENTS.IAP_FULFILLMENT_SUCCESS, { shopItemId: item.id });
+    iapDiag(IAP_EVENTS.IAP_LOADING_CLEARED, { flow: 'fulfill_theme_pack', shopItemId: item.id });
     return { ok: true, data: res.data as Record<string, unknown> };
   },
 
@@ -399,6 +459,10 @@ export const purchaseService = {
     });
     if (error) {
       const msg = error.message ?? '';
+      const platform = platformRateLimitUserMessage(error);
+      if (platform) {
+        return { ok: false, code: 'RATE_LIMITED', message: platform };
+      }
       const lower = msg.toLowerCase();
       const pgCode = typeof (error as { code?: string }).code === 'string' ? (error as { code?: string }).code : '';
       const httpStatus =
@@ -438,6 +502,64 @@ export const purchaseService = {
         sparks_spent: giftItem.spark_price,
       },
     };
+  },
+
+  async unlockBorderWithDiamonds(
+    item: ShopItemRow,
+    idempotencyKey?: string,
+  ): Promise<PurchaseOutcome> {
+    if (item.type !== 'border') {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Only borders can be unlocked with Diamonds.' };
+    }
+
+    const key = (idempotencyKey ?? globalThis.crypto?.randomUUID?.() ?? `diamond-unlock-${Date.now()}`).trim();
+    if (key.length < 8) {
+      return { ok: false, code: 'INVALID_INPUT', message: 'Unlock request invalid. Try again.' };
+    }
+
+    const { data, error } = await rpcEconomyUnlockBorderWithDiamonds({
+      p_shop_item_id: item.id,
+      p_idempotency_key: key,
+    });
+
+    if (error) {
+      const msg = error.message ?? '';
+      const lower = msg.toLowerCase();
+      const pgCode = typeof (error as { code?: string }).code === 'string' ? (error as { code?: string }).code : '';
+      const httpStatus =
+        typeof (error as { status?: number }).status === 'number' ? (error as { status?: number }).status : undefined;
+      const looksMissingRpc =
+        httpStatus === 404 ||
+        pgCode === 'PGRST202' ||
+        lower.includes('could not find the function') ||
+        lower.includes('economy_unlock_border_with_diamonds');
+      const code = lower.includes('insufficient_diamonds')
+        ? 'INSUFFICIENT_DIAMONDS'
+        : lower.includes('already_owned') || lower.includes('duplicate_border')
+          ? 'DUPLICATE_PURCHASE'
+          : lower.includes('diamond_unlock_not_enabled')
+            ? 'DIAMOND_UNLOCK_NOT_ENABLED'
+            : lower.includes('invalid_diamond_price')
+              ? 'DIAMOND_UNLOCK_FAILED'
+              : lower.includes('border_not_found') || lower.includes('item_not_active')
+                ? 'ITEM_NOT_ACTIVE'
+                : lower.includes('unauthorized') || lower.includes('not_allowed')
+                  ? 'NOT_ALLOWED'
+                  : lower.includes('wallet_not_found')
+                    ? 'INSUFFICIENT_DIAMONDS'
+                    : lower.includes('duplicate_request')
+                      ? 'DIAMOND_UNLOCK_FAILED'
+                      : looksMissingRpc
+                        ? 'RPC_NOT_FOUND'
+                        : 'DIAMOND_UNLOCK_FAILED';
+      let message = msg || 'Could not unlock with Diamonds.';
+      if (looksMissingRpc && code === 'RPC_NOT_FOUND') {
+        message = `${message} Apply pending Supabase migrations (economy_unlock_border_with_diamonds in migration 305).`;
+      }
+      return { ok: false, code, message };
+    }
+
+    return { ok: true, data: (data ?? {}) as Record<string, unknown> };
   },
 
   async equipBorder(inventoryItemId: string): Promise<PurchaseOutcome> {
@@ -553,7 +675,7 @@ export const purchaseService = {
       return {
         ok: false,
         code: 'IAP_UNAVAILABLE',
-        message: 'Restore purchases is only available in the PulseVerse iOS or Android app.',
+        message: restorePurchasesUnavailableMessage(),
       };
     }
 

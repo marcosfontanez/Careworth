@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { borderRadius, colors, shadows, spacing, typography } from '@/theme';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
+import { platformRateLimitUserMessage } from '@/lib/platformRateLimit';
 import { Button } from '@/components/ui/Button';
 import { AccentComposerFrame } from '@/components/ui/AccentComposerFrame';
 
@@ -88,8 +89,9 @@ export function ReportModal({ visible, onClose, targetType, targetId }: ReportMo
       if (error) throw error;
       Alert.alert('Report submitted', 'Thank you. Our team will review this content.');
       onClose();
-    } catch (err: any) {
-      Alert.alert('Error', err.message ?? 'Failed to submit report.');
+    } catch (err: unknown) {
+      const limited = platformRateLimitUserMessage(err);
+      Alert.alert('Could not submit', limited ?? (err instanceof Error ? err.message : 'Failed to submit report.'));
     } finally {
       setSubmitting(false);
     }

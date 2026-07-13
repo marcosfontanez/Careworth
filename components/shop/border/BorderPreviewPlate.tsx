@@ -11,11 +11,16 @@ import {
   shopItemBundledRasterPreview,
   shopItemIsEmeraldRenewalMay2026,
   shopItemIsClassOf2026,
+  shopItemIsSharkWeek,
 } from '@/lib/pulseRingRasterAssets';
 import { EmeraldRenewalRingMotion } from '@/components/profile/EmeraldRenewalRingMotion';
 import { PremiumBorderOverlay } from '@/components/profile/PremiumAnimatedProfileBorder';
+import { SharkWeekAnimatedBorder } from '@/components/borders/SharkWeekAnimatedBorder';
+import { sharkWeekOuterBoxFromPhoto } from '@/lib/borders/sharkWeekConfig';
 import { hexWithAlpha, ringBloomStyle } from '@/components/shop/border/previewPlateUtils';
 import { WaterPodiumBackdrop } from '@/components/shop/border/WaterPodiumBackdrop';
+import { resolveThemePackBorderKeyFromShopItem } from '@/lib/customization/themePackShop';
+import { PackBorderPreview } from '@/components/mypage/themePacks/PackBorderPreview';
 
 function PlateChrome({
   framed,
@@ -95,11 +100,67 @@ export function BorderPreviewPlate({
   const inner = Math.max(size - 8, 32);
   const showRank = typeof rankPlace === 'number' && rankPlace > 0;
   const isPodium = frame === 'podium';
+  const pad = 6;
 
   const remoteUri = shopItem?.image_url?.trim() || shopItem?.animation_url?.trim();
   const bundled = shopItem ? shopItemBundledRasterPreview(shopItem) : null;
+  const themePackBorderKey = shopItem ? resolveThemePackBorderKeyFromShopItem(shopItem) : null;
 
-  const pad = 6;
+  if (shopItem && shopItemIsSharkWeek(shopItem)) {
+    const outer = sharkWeekOuterBoxFromPhoto(inner);
+    const stageSize = outer + pad * 2;
+    const wrapW = isPodium ? stageSize + 20 : stageSize + 8;
+    return (
+      <View style={[styles.wrap, { width: wrapW }, locked && styles.previewLocked]}>
+        <PlateChrome
+          framed={frame}
+          ringColor={ringColor}
+          stageSize={stageSize}
+          borderRadiusPx={frame === 'boxed' ? stageSize * 0.2 : 0}
+        >
+          <SharkWeekAnimatedBorder
+            size={outer}
+            autoPlay={Boolean(showMotionHint) && !locked}
+            loop
+            intensity={outer >= 150 ? 'high' : outer >= 72 ? 'medium' : 'low'}
+          />
+        </PlateChrome>
+        {showRank ? (
+          <View style={styles.rankBadge}>
+            <Text style={styles.rankText}>#{rankPlace}</Text>
+          </View>
+        ) : null}
+        {showMotionHint ? (
+          <View style={styles.motionDot} accessibilityLabel="Animated or reactive border">
+            <Ionicons name="sparkles" size={11} color="#FDE68A" />
+          </View>
+        ) : null}
+      </View>
+    );
+  }
+
+  if (themePackBorderKey) {
+    const wrapW = isPodium ? inner + 52 : inner + 28;
+    return (
+      <View style={[styles.wrap, { width: wrapW }, locked && styles.previewLocked]}>
+        <PackBorderPreview
+          borderKey={themePackBorderKey}
+          photoDiameter={inner}
+          animate={Boolean(showMotionHint) && !locked}
+        />
+        {showRank ? (
+          <View style={styles.rankBadge}>
+            <Text style={styles.rankText}>#{rankPlace}</Text>
+          </View>
+        ) : null}
+        {showMotionHint ? (
+          <View style={styles.motionDot} accessibilityLabel="Animated or reactive border">
+            <Ionicons name="sparkles" size={11} color="#FDE68A" />
+          </View>
+        ) : null}
+      </View>
+    );
+  }
 
   /* Shipped PNGs (beta, Pride, …) win over remote URLs so stale CDN rows never override app art. */
   if (bundled) {

@@ -20,7 +20,7 @@ export function StreamManagerPanelShell({
   fill = false,
 }: Props) {
   return (
-    <PulseGlassCard style={[styles.shell, fill && styles.shellFill]} padded>
+    <PulseGlassCard style={[styles.shell, fill && styles.shellFill]} padded fill={fill}>
       <PulseSectionHeader title={title} subtitle={subtitle} icon={icon} style={styles.header} />
       <View style={[styles.body, fill && styles.bodyFill]}>{children}</View>
     </PulseGlassCard>

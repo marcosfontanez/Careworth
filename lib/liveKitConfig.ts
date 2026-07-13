@@ -11,7 +11,12 @@ export function isProductionReleaseBuild(): boolean {
   return typeof __DEV__ !== 'undefined' && !__DEV__;
 }
 
-/** True when this binary can connect to LiveKit (native build + wss URL baked in). */
+/** True when this binary can run the LiveKit native SDK (dev/EAS — not web/Expo Go). */
+export function isLiveKitNativeAvailable(): boolean {
+  return shouldBootstrapLiveKitNative();
+}
+
+/** True when client env advertises a WSS URL (optional — token mint also returns serverUrl). */
 export function isLiveKitVideoReady(): boolean {
-  return shouldBootstrapLiveKitNative() && liveKitConfigured();
+  return isLiveKitNativeAvailable() && liveKitConfigured();
 }

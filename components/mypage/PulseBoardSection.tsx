@@ -40,7 +40,17 @@ import { ReportModal } from '@/components/ui/ReportModal';
 import { PulseBottomSheet } from '@/components/ui/pulse/PulseBottomSheet';
 import { useToast } from '@/components/ui/Toast';
 import { AvatarDisplay, pulseFrameFromUser } from '@/components/profile/AvatarBuilder';
+import { PulseBoardWeeklySystemCard } from '@/components/mypage/PulseBoardWeeklySystemCard';
+import { isPulseBoardSystemWeekly } from '@/lib/pulseBoardSystemEntry';
+import { profilesService } from '@/services/supabase/profiles';
 import { colors, borderRadius, spacing, typography, pulseverse } from '@/theme';
+import { useMyPulseSurfaceTheme } from '@/contexts/ProfileRenderThemeContext';
+import {
+  getSoftCardStyle,
+  getSoftCardTextStyles,
+  getThemedCardStyle,
+} from '@/theme/appThemeSemantics';
+import { isLightAppThemeKey } from '@/theme/appThemes';
 import { profileHandleLineForCreator } from '@/utils/profileHandle';
 import { relativeMyPulse } from '@/utils/format';
 
@@ -58,7 +68,9 @@ type Props = {
   contentLocked: boolean;
   boardEnabled: boolean;
   blockRelationship?: BlockRelationship;
-  onBlockUser?: (userId: string) => void | Promise<void>;
+  onBlockBoardUser?: (userId: string) => void | Promise<void>;
+  /** Pause floating board motion while the parent page scrolls. */
+  motionPaused?: boolean;
 };
 
 export function PulseBoardSection({
@@ -68,11 +80,12 @@ export function PulseBoardSection({
   contentLocked,
   boardEnabled,
   blockRelationship = 'none',
-  onBlockUser,
+  onBlockBoardUser,
+  motionPaused = false,
 }: Props) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { user: authUser } = useAuth();
+  const { user: authUser, applyProfilePatch, refreshProfile } = useAuth();
   const showToast = useToast((s) => s.show);
   const reduceMotion = useReduceMotion();
   const [reportTargetId, setReportTargetId] = useState<string | null>(null);
@@ -133,6 +146,41 @@ export function PulseBoardSection({
 
   const visitorWallItems =
     rotatingShoutouts.length > 0 ? rotatingShoutouts : staticShoutouts.slice(0, VISIBLE_SLOTS);
+
+  const handleHideFromBoard = useCallback(
+    async (shoutout: ProfileBoardShoutout) => {
+      try {
+        await moderateMutation.mutateAsync({ id: shoutout.id, action: 'hide' });
+        showToast(
+          isPulseBoardSystemWeekly(shoutout)
+            ? 'Weekly Pulse hidden from your board'
+            : 'Shoutout hidden',
+          'success',
+        );
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : 'Could not update that shoutout.',
+          'error',
+        );
+      }
+    },
+    [moderateMutation, showToast],
+  );
+
+  const handleOptOutWeeklyPulseverse = useCallback(async () => {
+    if (!isOwner || !profileOwnerId) return;
+    try {
+      await profilesService.update(profileOwnerId, { weekly_pulseverse_board_enabled: false });
+      applyProfilePatch({ weeklyPulseverseBoardEnabled: false });
+      await refreshProfile();
+      showToast('Weekly PulseVerse board messages turned off', 'success');
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Could not save preference.',
+        'error',
+      );
+    }
+  }, [applyProfilePatch, isOwner, profileOwnerId, refreshProfile, showToast]);
 
   const handleModerate = useCallback(
     async (shoutout: ProfileBoardShoutout, action: 'hide' | 'delete' | 'author_delete') => {
@@ -235,9 +283,10 @@ export function PulseBoardSection({
         <>
           {pinnedShoutout ? (
             <View style={styles.pinnedSlot}>
-              <PulseBoardBubble
+              <PulseBoardEntry
                 item={pinnedShoutout}
                 onPress={onPressShoutout}
+                isOwner={isOwner}
                 pinned
               />
             </View>
@@ -248,17 +297,19 @@ export function PulseBoardSection({
                 <PulseBoardFloatingWall
                   items={rotatingShoutouts}
                   onPress={onPressShoutout}
+                  motionPaused={motionPaused}
                 />
               ) : null}
               {staticShoutouts.length > 0 ? (
                 <PulseBoardOwnerHistory
                   items={staticShoutouts}
                   onPress={onPressShoutout}
+                  isOwner
                 />
               ) : null}
             </>
           ) : visitorWallItems.length > 0 ? (
-            reduceMotion ? (
+            visitorWallItems.some(isPulseBoardSystemWeekly) || reduceMotion ? (
               <PulseBoardStaticList
                 items={visitorWallItems.slice(0, VISIBLE_SLOTS)}
                 onPress={onPressShoutout}
@@ -267,6 +318,7 @@ export function PulseBoardSection({
               <PulseBoardFloatingWall
                 items={visitorWallItems}
                 onPress={onPressShoutout}
+                motionPaused={motionPaused}
               />
             )
           ) : null}
@@ -325,15 +377,16 @@ export function PulseBoardSection({
         }}
         onHide={() => {
           if (!manageShoutout) return;
-          void handleModerate(manageShoutout, 'hide');
+          void handleHideFromBoard(manageShoutout);
         }}
         onDelete={() => {
           if (!manageShoutout) return;
           void handleModerate(manageShoutout, 'delete');
         }}
+        onOptOutWeekly={() => void handleOptOutWeeklyPulseverse()}
         onBlock={
-          onBlockUser && manageShoutout
-            ? () => void onBlockUser(manageShoutout.authorId)
+          onBlockBoardUser && manageShoutout?.authorId
+            ? () => void onBlockBoardUser(manageShoutout.authorId!)
             : undefined
         }
         onReport={() => {
@@ -355,12 +408,138 @@ export function PulseBoardSection({
   );
 }
 
+function PulseBoardBubble({
+  item,
+  onPress,
+  pinned = false,
+  archived = false,
+}: {
+  item: ProfileBoardShoutout;
+  onPress?: (item: ProfileBoardShoutout) => void;
+  pinned?: boolean;
+  archived?: boolean;
+}) {
+  const { theme, light, elevated, text } = useBoardSurfaceTheme();
+  const author = item.author;
+  const authorId = author?.id?.trim() || item.authorId;
+  const displayName = author?.displayName?.trim() || '';
+  const label = displayName || 'PulseVerse user';
+  const handle = authorId
+    ? profileHandleLineForCreator({
+        id: authorId,
+        displayName: label,
+        username: author?.username,
+        firstName: author?.firstName,
+        lastName: author?.lastName,
+      })
+    : null;
+
+  return (
+    <Pressable
+      style={[
+        styles.bubble,
+        light
+          ? [
+              elevated,
+              {
+                backgroundColor: theme.card,
+                borderColor: pinned ? 'rgba(245,158,11,0.45)' : theme.semantics.softCardBorder,
+              },
+            ]
+          : null,
+        pinned && !light ? styles.bubblePinned : null,
+      ]}
+      onPress={onPress ? () => onPress(item) : undefined}
+      accessibilityRole={onPress ? 'button' : 'text'}
+    >
+      {pinned ? (
+        <View style={styles.pinnedBadge} pointerEvents="none">
+          <Ionicons name="pin" size={10} color={colors.primary.gold} />
+          <Text style={styles.pinnedBadgeText}>Pinned</Text>
+        </View>
+      ) : archived ? (
+        <View style={styles.archivedBadge} pointerEvents="none">
+          <Ionicons name="time-outline" size={10} color={colors.dark.textMuted} />
+          <Text style={styles.archivedBadgeText}>Archived</Text>
+        </View>
+      ) : null}
+      {author?.avatarUrl ? (
+        <AvatarDisplay
+          size={28}
+          avatarUrl={author.avatarUrl}
+          showEdit={false}
+          ringColor={colors.primary.teal}
+          pulseFrame={pulseFrameFromUser(author.pulseAvatarFrame)}
+          pauseMotion
+        />
+      ) : (
+        <View style={styles.bubbleAvatarFallback}>
+          <Ionicons name="person" size={14} color={colors.dark.textMuted} />
+        </View>
+      )}
+        <View style={styles.bubbleCopy}>
+        <View style={styles.bubbleMetaRow}>
+          <Text style={[styles.bubbleName, light && { color: text.title.color }]} numberOfLines={1}>
+            {label}
+          </Text>
+          {handle && displayName ? (
+            <Text style={[styles.bubbleHandle, light && { color: text.muted.color }]} numberOfLines={1}>
+              {handle}
+            </Text>
+          ) : null}
+          <Text style={[styles.bubbleTime, light && { color: text.muted.color }]}>
+            {relativeMyPulse(item.createdAt)}
+          </Text>
+        </View>
+        <Text style={[styles.bubbleBody, light && { color: text.body.color }]} numberOfLines={2}>
+          {item.body}
+        </Text>
+      </View>
+    </Pressable>
+  );
+}
+
+function PulseBoardEntry({
+  item,
+  onPress,
+  pinned = false,
+  archived = false,
+  isOwner = false,
+}: {
+  item: ProfileBoardShoutout;
+  onPress?: (item: ProfileBoardShoutout) => void;
+  pinned?: boolean;
+  archived?: boolean;
+  isOwner?: boolean;
+}) {
+  if (isPulseBoardSystemWeekly(item)) {
+    return (
+      <PulseBoardWeeklySystemCard
+        item={item}
+        isOwner={isOwner}
+        onOwnerMenu={isOwner ? onPress : undefined}
+      />
+    );
+  }
+
+  return (
+    <PulseBoardBubble
+      item={item}
+      onPress={onPress}
+      pinned={pinned}
+      archived={archived}
+    />
+  );
+}
+
 function PulseBoardOwnerHistory({
   items,
   onPress,
+  isOwner = false,
 }: {
   items: ProfileBoardShoutout[];
   onPress: (item: ProfileBoardShoutout) => void;
+  isOwner?: boolean;
 }) {
   return (
     <View style={styles.ownerHistoryWrap}>
@@ -373,10 +552,11 @@ function PulseBoardOwnerHistory({
           showsVerticalScrollIndicator={false}
         >
           {items.map((item) => (
-            <PulseBoardBubble
+            <PulseBoardEntry
               key={item.id}
               item={item}
               onPress={onPress}
+              isOwner={isOwner}
               archived={Boolean(item.archivedAt)}
             />
           ))}
@@ -424,6 +604,7 @@ function PulseBoardManageSheet({
   onPin,
   onHide,
   onDelete,
+  onOptOutWeekly,
   onBlock,
   onReport,
 }: {
@@ -433,11 +614,13 @@ function PulseBoardManageSheet({
   onPin: (pin: boolean) => void;
   onHide: () => void;
   onDelete: () => void;
+  onOptOutWeekly?: () => void;
   onBlock?: () => void;
   onReport: () => void;
 }) {
   if (!shoutout) return null;
 
+  const isSystemWeekly = isPulseBoardSystemWeekly(shoutout);
   const isPinned = Boolean(shoutout.pinnedAt);
   const authorLabel = shoutout.author?.displayName ?? 'this visitor';
 
@@ -450,43 +633,61 @@ function PulseBoardManageSheet({
     <PulseBottomSheet
       visible={visible}
       onClose={onClose}
-      title="Manage shoutout"
+      title={isSystemWeekly ? 'Weekly Pulse' : 'Manage shoutout'}
       maxHeightRatio={0.56}
       scrollable
     >
-      <Text style={styles.managePreview} numberOfLines={3}>
+      {isSystemWeekly ? (
+        <View style={styles.manageSystemHeader}>
+          <Text style={styles.manageSystemKicker}>PulseVerse · Official</Text>
+        </View>
+      ) : null}
+      <Text style={styles.managePreview} numberOfLines={4}>
         “{shoutout.body}”
       </Text>
       <View style={styles.manageActions}>
-        <PulseBoardManageRow
-          icon={isPinned ? 'pin' : 'pin-outline'}
-          label={isPinned ? 'Unpin from board' : 'Pin to board'}
-          onPress={() => run(() => onPin(!isPinned))}
-        />
-        <PulseBoardManageRow
-          icon="eye-off-outline"
-          label="Hide shoutout"
-          onPress={() => run(onHide)}
-        />
-        <PulseBoardManageRow
-          icon="trash-outline"
-          label="Delete shoutout"
-          onPress={() => run(onDelete)}
-          destructive
-        />
-        {onBlock ? (
+        {!isSystemWeekly ? (
           <PulseBoardManageRow
-            icon="ban-outline"
-            label={`Block ${authorLabel}`}
-            onPress={() => run(onBlock)}
-            destructive
+            icon={isPinned ? 'pin' : 'pin-outline'}
+            label={isPinned ? 'Unpin from board' : 'Pin to board'}
+            onPress={() => run(() => onPin(!isPinned))}
           />
         ) : null}
         <PulseBoardManageRow
-          icon="flag-outline"
-          label="Report"
-          onPress={() => run(onReport)}
+          icon="eye-off-outline"
+          label={isSystemWeekly ? 'Hide from my board' : 'Hide shoutout'}
+          onPress={() => run(onHide)}
         />
+        {isSystemWeekly && onOptOutWeekly ? (
+          <PulseBoardManageRow
+            icon="notifications-off-outline"
+            label="Turn off weekly PulseVerse messages"
+            onPress={() => run(onOptOutWeekly)}
+          />
+        ) : null}
+        {!isSystemWeekly ? (
+          <>
+            <PulseBoardManageRow
+              icon="trash-outline"
+              label="Delete shoutout"
+              onPress={() => run(onDelete)}
+              destructive
+            />
+            {onBlock ? (
+              <PulseBoardManageRow
+                icon="ban-outline"
+                label={`Block ${authorLabel}`}
+                onPress={() => run(onBlock)}
+                destructive
+              />
+            ) : null}
+            <PulseBoardManageRow
+              icon="flag-outline"
+              label="Report"
+              onPress={() => run(onReport)}
+            />
+          </>
+        ) : null}
         <PulseBoardManageRow icon="close-outline" label="Cancel" onPress={onClose} />
       </View>
     </PulseBottomSheet>
@@ -527,82 +728,36 @@ function PulseBoardVisitorOwnSheet({
   );
 }
 
-const PulseBoardBubble = memo(function PulseBoardBubble({
-  item,
-  onPress,
-  pinned = false,
-  archived = false,
-}: {
-  item: ProfileBoardShoutout;
-  onPress?: (item: ProfileBoardShoutout) => void;
-  pinned?: boolean;
-  archived?: boolean;
-}) {
-  const author = item.author;
-  const authorId = author?.id?.trim() || item.authorId;
-  const displayName = author?.displayName?.trim() || '';
-  const label = displayName || 'PulseVerse user';
-  const handle = authorId
-    ? profileHandleLineForCreator({
-        id: authorId,
-        displayName: label,
-        username: author?.username,
-        firstName: author?.firstName,
-        lastName: author?.lastName,
-      })
-    : null;
-
-  return (
-    <Pressable
-      style={[styles.bubble, pinned ? styles.bubblePinned : null]}
-      onPress={onPress ? () => onPress(item) : undefined}
-      accessibilityRole={onPress ? 'button' : 'text'}
-    >
-      {pinned ? (
-        <View style={styles.pinnedBadge} pointerEvents="none">
-          <Ionicons name="pin" size={10} color={colors.primary.gold} />
-          <Text style={styles.pinnedBadgeText}>Pinned</Text>
-        </View>
-      ) : archived ? (
-        <View style={styles.archivedBadge} pointerEvents="none">
-          <Ionicons name="time-outline" size={10} color={colors.dark.textMuted} />
-          <Text style={styles.archivedBadgeText}>Archived</Text>
-        </View>
-      ) : null}
-      {author?.avatarUrl ? (
-        <AvatarDisplay
-          size={28}
-          avatarUrl={author.avatarUrl}
-          showEdit={false}
-          ringColor={colors.primary.teal}
-          pulseFrame={pulseFrameFromUser(author.pulseAvatarFrame)}
-        />
-      ) : (
-        <View style={styles.bubbleAvatarFallback}>
-          <Ionicons name="person" size={14} color={colors.dark.textMuted} />
-        </View>
-      )}
-      <View style={styles.bubbleCopy}>
-        <View style={styles.bubbleMetaRow}>
-          <Text style={styles.bubbleName} numberOfLines={1}>
-            {label}
-          </Text>
-          {handle && displayName ? (
-            <Text style={styles.bubbleHandle} numberOfLines={1}>
-              {handle}
-            </Text>
-          ) : null}
-          <Text style={styles.bubbleTime}>{relativeMyPulse(item.createdAt)}</Text>
-        </View>
-        <Text style={styles.bubbleBody} numberOfLines={2}>
-          {item.body}
-        </Text>
-      </View>
-    </Pressable>
-  );
-});
+function useBoardSurfaceTheme() {
+  const theme = useMyPulseSurfaceTheme();
+  const light = isLightAppThemeKey(theme.key);
+  const soft = useMemo(() => getSoftCardStyle(theme), [theme]);
+  const elevated = useMemo(() => getThemedCardStyle(theme, 'elevated'), [theme]);
+  const text = useMemo(() => getSoftCardTextStyles(theme), [theme]);
+  return { theme, light, soft, elevated, text };
+}
 
 function PulseBoardGlassFrame({ children }: { children: React.ReactNode }) {
+  const { theme, light, soft } = useBoardSurfaceTheme();
+
+  if (light) {
+    return (
+      <View
+        style={[
+          styles.glassFrame,
+          soft,
+          {
+            backgroundColor: theme.semantics.softCardBackground,
+            borderColor: theme.semantics.softCardBorder,
+            shadowColor: theme.semantics.softCardShadow,
+          },
+        ]}
+      >
+        {children}
+      </View>
+    );
+  }
+
   return (
     <View style={styles.glassFrame}>
       <LinearGradient
@@ -631,7 +786,7 @@ function PulseBoardStaticList({
     <PulseBoardGlassFrame>
       <View style={styles.staticList}>
         {items.map((item) => (
-          <PulseBoardBubble
+          <PulseBoardEntry
             key={item.id}
             item={item}
             onPress={onPress}
@@ -643,7 +798,7 @@ function PulseBoardStaticList({
   );
 }
 
-function useBoardMotionActive() {
+function useBoardMotionActive(motionPaused = false) {
   const isFocused = useIsFocused();
   const [appActive, setAppActive] = useState(() => AppState.currentState === 'active');
 
@@ -654,17 +809,19 @@ function useBoardMotionActive() {
     return () => sub.remove();
   }, []);
 
-  return isFocused && appActive;
+  return isFocused && appActive && !motionPaused;
 }
 
 function PulseBoardFloatingWall({
   items,
   onPress,
+  motionPaused = false,
 }: {
   items: ProfileBoardShoutout[];
   onPress: (item: ProfileBoardShoutout) => void;
+  motionPaused?: boolean;
 }) {
-  const motionActive = useBoardMotionActive();
+  const motionActive = useBoardMotionActive(motionPaused);
   const [headIndex, setHeadIndex] = useState(0);
 
   const shouldRotate = items.length >= 2 && motionActive;
@@ -1211,6 +1368,16 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     lineHeight: 20,
     marginBottom: spacing.md,
+  },
+  manageSystemHeader: {
+    marginBottom: spacing.xs,
+  },
+  manageSystemKicker: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    textTransform: 'uppercase',
+    color: colors.primary.teal,
   },
   manageActions: {
     gap: spacing.xs,

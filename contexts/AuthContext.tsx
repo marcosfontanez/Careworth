@@ -7,6 +7,7 @@ import { analytics } from '@/lib/analytics';
 import { LAUNCH_LINKS } from '@/constants/launch';
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import type { UserProfile } from '@/types';
+import { useAppThemeStore } from '@/store/useAppThemeStore';
 import { useProfileCustomization } from '@/store/useProfileCustomization';
 import { useAppStore } from '@/store/useAppStore';
 import {
@@ -162,6 +163,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const emailPasswordHydrateLockRef = useRef(false);
   /** When true, skip `tryRecoverStoredSession` on SIGNED_OUT — user tapped Sign out. */
   const intentionalSignOutRef = useRef(false);
+  /** Latest profile for logout-side effects (theme/banner cache) before auth state clears. */
+  const latestProfileRef = useRef<UserProfile | null>(null);
 
   /** Set in {@link fetchProfile} when satellite queries hit {@link PROFILE_SATELLITE_BUDGET_MS}; hydrate retries lists once. */
   const profileSatelliteMissRef = useRef(false);
@@ -572,6 +575,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
     try {
+      await useAppThemeStore.getState().onLogout({
+        selectedBannerKey: latestProfileRef.current?.selectedBannerKey ?? null,
+      });
       useProfileCustomization.getState().setProfileSong(null);
       useAppStore.getState().setJoinedCommunityIdsFromServer([]);
       useAppStore.getState().setFollowedCreatorIdsFromServer([]);
@@ -604,6 +610,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     isAuthenticatedRef.current = state.isAuthenticated;
   }, [state.isAuthenticated]);
+
+  useEffect(() => {
+    latestProfileRef.current = state.profile;
+  }, [state.profile]);
 
   const sessionGuardBusy = useRef(false);
 

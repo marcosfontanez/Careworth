@@ -16,9 +16,13 @@ import * as Haptics from 'expo-haptics';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { borderRadius, colors, semantic, shadows } from '@/theme';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { getThemedCardStyle } from '@/theme/appThemeSemantics';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/ui/Toast';
 import { useOwnedBorderEntries } from '@/hooks/useOwnedBorderEntries';
+import { useThemePackEntitlements } from '@/hooks/useThemePackEntitlements';
+import { useEnsureThemePackAssets } from '@/hooks/useEnsureThemePackAssets';
 import { useEquipBorderMutation, useShopInventoryState } from '@/hooks/useShopEconomy';
 import { useBorderCollectionsMap } from '@/hooks/useBorderCollectionsMap';
 import { BorderInventoryTile } from '@/components/borders/inventory/BorderInventoryTile';
@@ -29,6 +33,10 @@ import { RarityTierBadge } from '@/components/shop/border/BorderRarityBadge';
 import { acquisitionSummaryLine, formatAcquiredAtLabel } from '@/lib/borders/acquisitionCopy';
 import type { OwnedBorderEntry } from '@/lib/borders/ownedTypes';
 import { buildVaultRows, sortVaultRows } from '@/lib/borders/vaultRows';
+import {
+  isPulseBorderTileEquipped,
+  isShopBorderTileEquipped,
+} from '@/lib/borders/activeEquippedBorder';
 import { resolveShopBorderFrameSlug } from '@/lib/borders/frameSlug';
 import { pulseAvatarFramesService } from '@/services/supabase/pulseAvatarFrames';
 import type { EarnedPulseAvatarFrame } from '@/services/supabase/pulseAvatarFrames';
@@ -76,10 +84,14 @@ export type BordersCollectionStripProps = {
 export function BordersCollectionStrip({ onInventoryChanged }: BordersCollectionStripProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { currentTheme: theme } = useAppTheme();
+  const cardRecipe = useMemo(() => getThemedCardStyle(theme), [theme]);
   const queryClient = useQueryClient();
   const showToast = useToast((s) => s.show);
-  const { user: authUser, profile } = useAuth();
+  const { user: authUser, profile, refreshProfile } = useAuth();
   const userId = authUser?.id;
+  const { ownedPackKeys } = useThemePackEntitlements();
+  useEnsureThemePackAssets(userId, ownedPackKeys);
 
   const invState = useShopInventoryState(userId);
   const { entries, isLoading: entriesLoading } = useOwnedBorderEntries(userId);
@@ -106,13 +118,14 @@ export function BordersCollectionStrip({ onInventoryChanged }: BordersCollection
   const avatarUrlForVault = profile?.avatarUrl?.trim() ? profile.avatarUrl.trim() : '';
 
   const isShopEntryEquipped = useCallback(
-    (entry: OwnedBorderEntry) => {
-      if (equippedShopItemId === entry.item.id) return true;
-      if (!selectedPulseFrameSlug) return false;
-      const mirroredSlug = resolveShopBorderFrameSlug(entry.item);
-      return mirroredSlug !== null && mirroredSlug === selectedPulseFrameSlug;
-    },
-    [equippedShopItemId, selectedPulseFrameSlug],
+    (entry: OwnedBorderEntry) =>
+      isShopBorderTileEquipped(
+        entry,
+        equippedShopItemId,
+        selectedPulseFrameSlug,
+        selectedPulseFrameId,
+      ),
+    [equippedShopItemId, selectedPulseFrameSlug, selectedPulseFrameId],
   );
 
   const merged = useMemo(() => buildVaultRows(entries, pulseEarned), [entries, pulseEarned]);
@@ -135,11 +148,13 @@ export function BordersCollectionStrip({ onInventoryChanged }: BordersCollection
       showToast('Border equipped', 'success');
       if (userId) {
         await queryClient.invalidateQueries({ queryKey: ['pulseAvatarFramesEarned', userId] });
+        await queryClient.invalidateQueries({ queryKey: shopKeys.inventory(userId) });
       }
+      await refreshProfile();
       onInventoryChanged?.();
       setDetail(null);
     },
-    [equipMut, showToast, onInventoryChanged, queryClient, userId],
+    [equipMut, showToast, onInventoryChanged, queryClient, userId, refreshProfile],
   );
 
   const handleEquipPulse = useCallback(
@@ -152,6 +167,7 @@ export function BordersCollectionStrip({ onInventoryChanged }: BordersCollection
         showToast(frameId ? 'Border equipped' : 'Using classic teal ring', 'success');
         await queryClient.invalidateQueries({ queryKey: ['pulseAvatarFramesEarned', userId] });
         await queryClient.invalidateQueries({ queryKey: shopKeys.inventory(userId) });
+        await refreshProfile();
         onInventoryChanged?.();
         setPulseDetail(null);
       } catch (e: unknown) {
@@ -161,7 +177,7 @@ export function BordersCollectionStrip({ onInventoryChanged }: BordersCollection
         setApplyingPulse(false);
       }
     },
-    [userId, queryClient, showToast, onInventoryChanged],
+    [userId, queryClient, showToast, onInventoryChanged, refreshProfile],
   );
 
   const openDetail = (e: OwnedBorderEntry) => {
@@ -176,7 +192,7 @@ export function BordersCollectionStrip({ onInventoryChanged }: BordersCollection
   return (
     <View style={styles.wrap}>
       <View style={styles.headerRow}>
-        <Text style={styles.sectionLabel}>BORDERS COLLECTION</Text>
+        <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>BORDERS COLLECTION</Text>
       </View>
 
       {/**
@@ -195,17 +211,17 @@ export function BordersCollectionStrip({ onInventoryChanged }: BordersCollection
             return (
               <LinearGradient
                 key={key}
-                colors={['rgba(34,211,238,0.55)', 'rgba(34,211,238,0.18)']}
+                colors={[`${theme.primary}8C`, `${theme.primary}2E`]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
-                style={[styles.chip, styles.chipActive]}
+                style={[styles.chip, styles.chipActive, { borderColor: `${theme.primary}99` }]}
               >
                 <TouchableOpacity
                   style={styles.chipInner}
                   onPress={() => setSort(key)}
                   activeOpacity={0.85}
                 >
-                  <Text style={styles.chipTextActive}>{SORT_LABEL[key]}</Text>
+                  <Text style={[styles.chipTextActive, { color: theme.text }]}>{SORT_LABEL[key]}</Text>
                 </TouchableOpacity>
               </LinearGradient>
             );
@@ -213,15 +229,19 @@ export function BordersCollectionStrip({ onInventoryChanged }: BordersCollection
           return (
             <TouchableOpacity
               key={key}
-              style={[styles.chip, styles.chipIdle]}
+              style={[
+                styles.chip,
+                styles.chipIdle,
+                { borderColor: theme.border, backgroundColor: theme.chipBackground },
+              ]}
               onPress={() => setSort(key)}
               activeOpacity={0.85}
             >
-              <Text style={styles.chipTextIdle}>{SORT_LABEL[key]}</Text>
+              <Text style={[styles.chipTextIdle, { color: theme.textMuted }]}>{SORT_LABEL[key]}</Text>
               <Ionicons
                 name="chevron-down"
                 size={14}
-                color="rgba(148,163,184,0.85)"
+                color={theme.textMuted}
                 style={styles.chipChevron}
               />
             </TouchableOpacity>
@@ -231,14 +251,14 @@ export function BordersCollectionStrip({ onInventoryChanged }: BordersCollection
 
       {isLoading && !hasAnyBorders ? (
         <View style={styles.loading}>
-          <ActivityIndicator color={semantic.accentCyan} />
-          <Text style={styles.loadingHint}>Loading your borders…</Text>
+          <ActivityIndicator color={theme.primary} />
+          <Text style={[styles.loadingHint, { color: theme.textMuted }]}>Loading your borders…</Text>
         </View>
       ) : !hasAnyBorders ? (
-        <View style={styles.emptyCard}>
-          <Ionicons name="sparkles-outline" size={32} color="rgba(34,211,238,0.45)" />
-          <Text style={styles.emptyTitle}>No borders yet</Text>
-          <Text style={styles.emptyBody}>
+        <View style={[styles.emptyCard, cardRecipe]}>
+          <Ionicons name="sparkles-outline" size={32} color={`${theme.primary}73`} />
+          <Text style={[styles.emptyTitle, { color: theme.text }]}>No borders yet</Text>
+          <Text style={[styles.emptyBody, { color: theme.textMuted }]}>
             Earn borders through rewards, events, and the Pulse Shop.
           </Text>
         </View>
@@ -272,11 +292,11 @@ export function BordersCollectionStrip({ onInventoryChanged }: BordersCollection
               ) : (
                 <PulseFrameInventoryTile
                   earned={row.earned}
-                  equipped={selectedPulseFrameId === row.earned.frame.id}
+                  equipped={isPulseBorderTileEquipped(row.earned.frame.id, selectedPulseFrameId)}
                   avatarUrl={avatarUrlForVault}
                   onPress={() => openPulseDetail(row.earned)}
                   onEquipPress={
-                    selectedPulseFrameId === row.earned.frame.id
+                    isPulseBorderTileEquipped(row.earned.frame.id, selectedPulseFrameId)
                       ? undefined
                       : () => void handleEquipPulse(row.earned.frame.id)
                   }
@@ -293,21 +313,21 @@ export function BordersCollectionStrip({ onInventoryChanged }: BordersCollection
         activeOpacity={0.92}
       >
         <LinearGradient
-          colors={['rgba(34,211,238,0.18)', 'rgba(99,102,241,0.16)']}
+          colors={[`${theme.primary}2E`, `${theme.secondary}29`]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
-          style={styles.exploreCtaGrad}
+          style={[styles.exploreCtaGrad, { borderColor: `${theme.primary}55` }]}
         >
-          <View style={styles.exploreCtaIcon}>
-            <Ionicons name="cube-outline" size={18} color="#67E8F9" />
+          <View style={[styles.exploreCtaIcon, { backgroundColor: theme.selectedBackground }]}>
+            <Ionicons name="cube-outline" size={18} color={theme.accent} />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.exploreCtaTitle}>Explore Border Vault</Text>
-            <Text style={styles.exploreCtaSub} numberOfLines={1}>
+            <Text style={[styles.exploreCtaTitle, { color: theme.text }]}>Explore Border Vault</Text>
+            <Text style={[styles.exploreCtaSub, { color: theme.textMuted }]} numberOfLines={1}>
               Discover rare borders and exclusive drops
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={20} color="#67E8F9" />
+          <Ionicons name="chevron-forward" size={20} color={theme.accent} />
         </LinearGradient>
       </TouchableOpacity>
 
@@ -322,7 +342,7 @@ export function BordersCollectionStrip({ onInventoryChanged }: BordersCollection
         }
         ownership={{
           owned: true,
-          equipped: detail ? equippedShopItemId === detail.item.id : false,
+          equipped: detail ? isShopEntryEquipped(detail) : false,
           inventoryRowId: detail?.inventory.id,
         }}
         isWeb={false}
@@ -346,20 +366,24 @@ export function BordersCollectionStrip({ onInventoryChanged }: BordersCollection
         onRequestClose={() => !applyingPulse && setPulseDetail(null)}
       >
         <Pressable
-          style={styles.pulseBackdrop}
+          style={[styles.pulseBackdrop, { backgroundColor: theme.semantics.overlayBackground }]}
           onPress={() => !applyingPulse && setPulseDetail(null)}
         >
           <Pressable
-            style={[styles.pulseSheet, { paddingBottom: insets.bottom + 16 }]}
+            style={[
+              styles.pulseSheet,
+              cardRecipe,
+              { paddingBottom: insets.bottom + 16, backgroundColor: theme.semantics.sheetBackground },
+            ]}
             onPress={(e) => e.stopPropagation()}
           >
             <View style={styles.pulseHeader}>
-              <Text style={styles.pulseTitle}>Prize border</Text>
+              <Text style={[styles.pulseTitle, { color: theme.text }]}>Prize border</Text>
               <TouchableOpacity
                 onPress={() => !applyingPulse && setPulseDetail(null)}
                 hitSlop={12}
               >
-                <Ionicons name="close" size={26} color={colors.dark.text} />
+                <Ionicons name="close" size={26} color={theme.text} />
               </TouchableOpacity>
             </View>
             {pulseDetail ? (
@@ -373,9 +397,9 @@ export function BordersCollectionStrip({ onInventoryChanged }: BordersCollection
                     pulseFrame={pulseFrameFromUser(pulseDetail.frame)}
                   />
                 </View>
-                <Text style={styles.pulseName}>{pulseDetail.frame.label}</Text>
+                <Text style={[styles.pulseName, { color: theme.text }]}>{pulseDetail.frame.label}</Text>
                 {pulseDetail.frame.subtitle ? (
-                  <Text style={styles.pulseSub}>{pulseDetail.frame.subtitle}</Text>
+                  <Text style={[styles.pulseSub, { color: theme.textMuted }]}>{pulseDetail.frame.subtitle}</Text>
                 ) : null}
                 <View style={{ alignItems: 'center', marginTop: 12 }}>
                   <RarityTierBadge tier={pulseDetail.frame.rarityTier} emphasized />

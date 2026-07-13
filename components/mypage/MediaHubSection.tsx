@@ -33,6 +33,7 @@ import type { Post, ProfileUpdate } from '@/types';
 import { getMyPulseDisplayType, resolvePicsUrls } from '@/utils/myPulseDisplayType';
 import { getDiscoverHorizontalShelfWindow } from '@/lib/feedVideoListWindow';
 import { PVSectionHeader } from '@/components/pv/PVSectionHeader';
+import { useMyPulseSurfaceTheme } from '@/contexts/ProfileRenderThemeContext';
 
 /** Same physical size as `styles.card` — thumbs use this for Supabase transform + layout. */
 const CARD_WIDTH = 118;
@@ -122,6 +123,7 @@ export function MediaHubSection({
   viewAllRoute = '/my-posts',
 }: Props) {
   const router = useRouter();
+  const theme = useMyPulseSurfaceTheme();
   const queryClient = useQueryClient();
   const showToast = useToast((s) => s.show);
   const photoViewer = usePulsePhotoViewer();
@@ -423,8 +425,8 @@ export function MediaHubSection({
             accessibilityLabel="View all media"
             style={styles.viewAllBtn}
           >
-            <Text style={styles.viewAll}>View all</Text>
-            <Ionicons name="chevron-forward" size={12} color={colors.primary.teal} />
+            <Text style={[styles.viewAll, { color: theme.primary }]}>View all</Text>
+            <Ionicons name="chevron-forward" size={12} color={theme.primary} />
           </TouchableOpacity>
         }
         style={{ marginBottom: spacing.sm }}
@@ -449,12 +451,13 @@ export function MediaHubSection({
                 <Ionicons
                   name={active ? t.iconActive : t.iconInactive}
                   size={13}
-                  color={active ? colors.primary.teal : colors.dark.textMuted}
+                  color={active ? theme.primary : theme.textMuted}
                 />
                 <Text
                   style={[
                     styles.segmentLabel,
-                    active ? styles.segmentLabelActive : null,
+                    { color: theme.textMuted },
+                    active ? [styles.segmentLabelActive, { color: theme.primary }] : null,
                   ]}
                   numberOfLines={1}
                   ellipsizeMode="tail"
@@ -493,6 +496,7 @@ export function MediaHubSection({
         <FlatList
           ref={shelfListRef}
           horizontal
+          nestedScrollEnabled
           data={items}
           keyExtractor={(item, i) => `${item.key}:${i}`}
           showsHorizontalScrollIndicator={false}

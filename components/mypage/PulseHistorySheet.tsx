@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useContext, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   LayoutAnimation,
@@ -15,6 +15,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useQuery } from '@tanstack/react-query';
 import { colors, spacing, typography } from '@/theme';
+import { useMyPulseSurfaceTheme } from '@/contexts/ProfileRenderThemeContext';
+import { getSoftCardStyle } from '@/theme/appThemeSemantics';
+import { isLightAppThemeKey, type AppTheme } from '@/theme/appThemes';
 import { pulseScoresService } from '@/services/supabase';
 import {
   almostThereAction,
@@ -26,6 +29,7 @@ import {
   PulseMonthRecord,
   PulseScoreSnapshot,
   PulseSubScoreKey,
+  PulseSubScoreMeta,
   PulseSubScores,
   tierForScore,
   tierMeta,
@@ -43,6 +47,169 @@ if (
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
+type PulseHistorySheetTheme = {
+  light: boolean;
+  primary: string;
+  text: string;
+  textMuted: string;
+  cardStyle: ReturnType<typeof getSoftCardStyle> | null;
+  sheetStyle: { backgroundColor: string; borderTopColor: string } | null;
+  handleColor: string | undefined;
+  headerBorderColor: string | undefined;
+  headerTitleColor: string | undefined;
+  headerSubtitleColor: string | undefined;
+  closeIconColor: string | undefined;
+  cardKickerColor: string | undefined;
+  heroInnerBg: string | undefined;
+  heroValueColor: string | undefined;
+  heroLabelColor: string | undefined;
+  tierBlurbColor: string | undefined;
+  barsHintColor: string | undefined;
+  barLabelColor: string | undefined;
+  barValueColor: string | undefined;
+  barTrackBg: string | undefined;
+  barDetailLeadColor: string | undefined;
+  barDetailBulletTextColor: string | undefined;
+  barDetailTipTextColor: string | undefined;
+  coachTextColor: string | undefined;
+  emptyTitleColor: string | undefined;
+  emptyBodyColor: string | undefined;
+  footerTextColor: string | undefined;
+  historyMonthColor: string | undefined;
+  historyHintColor: string | undefined;
+  historyEmptyTextColor: string | undefined;
+  historyChevronColor: string | undefined;
+  lifetimeLabelColor: string | undefined;
+  lifetimeSuffixColor: string | undefined;
+  compareHeadlineColor: string | undefined;
+  compareLabelColor: string | undefined;
+  compareNumPastColor: string | undefined;
+  compareNumCurrColor: string | undefined;
+  shareTierTitleColor: string | undefined;
+  shareTierBodyColor: string | undefined;
+  almostThereTitleColor: string | undefined;
+  almostThereBodyColor: string | undefined;
+  barWrapExpandedBg: string | undefined;
+  barWrapExpandedBorder: string | undefined;
+};
+
+const DARK_PULSE_HISTORY_THEME: PulseHistorySheetTheme = {
+  light: false,
+  primary: colors.primary.teal,
+  text: colors.dark.text,
+  textMuted: colors.dark.textMuted,
+  cardStyle: null,
+  sheetStyle: null,
+  handleColor: undefined,
+  headerBorderColor: undefined,
+  headerTitleColor: undefined,
+  headerSubtitleColor: undefined,
+  closeIconColor: undefined,
+  cardKickerColor: undefined,
+  heroInnerBg: undefined,
+  heroValueColor: undefined,
+  heroLabelColor: undefined,
+  tierBlurbColor: undefined,
+  barsHintColor: undefined,
+  barLabelColor: undefined,
+  barValueColor: undefined,
+  barTrackBg: undefined,
+  barDetailLeadColor: undefined,
+  barDetailBulletTextColor: undefined,
+  barDetailTipTextColor: undefined,
+  coachTextColor: undefined,
+  emptyTitleColor: undefined,
+  emptyBodyColor: undefined,
+  footerTextColor: undefined,
+  historyMonthColor: undefined,
+  historyHintColor: undefined,
+  historyEmptyTextColor: undefined,
+  historyChevronColor: undefined,
+  lifetimeLabelColor: undefined,
+  lifetimeSuffixColor: undefined,
+  compareHeadlineColor: undefined,
+  compareLabelColor: undefined,
+  compareNumPastColor: undefined,
+  compareNumCurrColor: undefined,
+  shareTierTitleColor: undefined,
+  shareTierBodyColor: undefined,
+  almostThereTitleColor: undefined,
+  almostThereBodyColor: undefined,
+  barWrapExpandedBg: undefined,
+  barWrapExpandedBorder: undefined,
+};
+
+const PulseHistorySheetThemeContext = React.createContext<PulseHistorySheetTheme>(
+  DARK_PULSE_HISTORY_THEME,
+);
+
+function usePulseHistorySheetTheme() {
+  return useContext(PulseHistorySheetThemeContext);
+}
+
+function buildPulseHistorySheetTheme(
+  theme: AppTheme,
+  themed: boolean,
+): PulseHistorySheetTheme {
+  if (!themed || !isLightAppThemeKey(theme.key)) {
+    return DARK_PULSE_HISTORY_THEME;
+  }
+
+  const soft = getSoftCardStyle(theme);
+  return {
+    light: true,
+    primary: theme.primary,
+    text: theme.text,
+    textMuted: theme.textMuted,
+    cardStyle: {
+      ...soft,
+      backgroundColor: theme.card,
+      borderColor: theme.semantics.softCardBorder,
+    },
+    sheetStyle: {
+      backgroundColor: theme.semantics.sheetBackground,
+      borderTopColor: theme.semantics.sectionDivider,
+    },
+    handleColor: theme.semantics.sectionDivider,
+    headerBorderColor: theme.semantics.sectionDivider,
+    headerTitleColor: theme.text,
+    headerSubtitleColor: theme.textMuted,
+    closeIconColor: theme.textMuted,
+    cardKickerColor: theme.textMuted,
+    heroInnerBg: theme.cardAlt,
+    heroValueColor: theme.text,
+    heroLabelColor: theme.textMuted,
+    tierBlurbColor: theme.textMuted,
+    barsHintColor: theme.textMuted,
+    barLabelColor: theme.textMuted,
+    barValueColor: theme.text,
+    barTrackBg: `${theme.primary}18`,
+    barDetailLeadColor: theme.text,
+    barDetailBulletTextColor: theme.textMuted,
+    barDetailTipTextColor: theme.textMuted,
+    coachTextColor: theme.textMuted,
+    emptyTitleColor: theme.text,
+    emptyBodyColor: theme.textMuted,
+    footerTextColor: theme.textMuted,
+    historyMonthColor: theme.text,
+    historyHintColor: theme.textMuted,
+    historyEmptyTextColor: theme.textMuted,
+    historyChevronColor: theme.textMuted,
+    lifetimeLabelColor: theme.textMuted,
+    lifetimeSuffixColor: theme.textMuted,
+    compareHeadlineColor: theme.text,
+    compareLabelColor: theme.textMuted,
+    compareNumPastColor: theme.textMuted,
+    compareNumCurrColor: theme.text,
+    shareTierTitleColor: theme.text,
+    shareTierBodyColor: theme.textMuted,
+    almostThereTitleColor: theme.text,
+    almostThereBodyColor: theme.textMuted,
+    barWrapExpandedBg: `${theme.primary}0A`,
+    barWrapExpandedBorder: `${theme.primary}33`,
+  };
+}
+
 interface Props {
   visible: boolean;
   userId: string | null;
@@ -58,6 +225,8 @@ interface Props {
    */
   highlightShareTier?: boolean;
   onClose: () => void;
+  /** When true, sheet uses soft theme surfaces on light palettes. */
+  themed?: boolean;
 }
 
 /**
@@ -80,7 +249,15 @@ export function PulseHistorySheet({
   isOwner = true,
   highlightShareTier = false,
   onClose,
+  themed = false,
 }: Props) {
+  const theme = useMyPulseSurfaceTheme();
+  const sheetTheme = useMemo(
+    () => buildPulseHistorySheetTheme(theme, themed),
+    [theme, themed],
+  );
+  const th = sheetTheme;
+
   const { data, isLoading, isError } = useQuery({
     queryKey: ['pulseHistory', userId],
     queryFn: () => pulseScoresService.getHistory(userId),
@@ -95,81 +272,124 @@ export function PulseHistorySheet({
       transparent
       onRequestClose={onClose}
     >
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.sheet} onPress={() => undefined}>
-          <View style={styles.handleWrap}>
-            <View style={styles.handle} />
-          </View>
+      <PulseHistorySheetThemeContext.Provider value={sheetTheme}>
+        <Pressable style={styles.backdrop} onPress={onClose}>
+          <Pressable
+            style={[styles.sheet, th.sheetStyle]}
+            onPress={() => undefined}
+          >
+            <View style={styles.handleWrap}>
+              <View style={[styles.handle, th.handleColor ? { backgroundColor: th.handleColor } : null]} />
+            </View>
 
-          <View style={styles.header}>
-            <View style={styles.headerIcon}>
-              <Ionicons name="pulse" size={18} color={colors.primary.teal} />
-            </View>
-            <View style={styles.headerTextCol}>
-              <Text style={styles.headerTitle}>Pulse History</Text>
-              <Text style={styles.headerSubtitle}>
-                {displayName ? `${displayName}'s growth on PulseVerse` : 'Your growth on PulseVerse'}
-              </Text>
-            </View>
-            <Pressable onPress={onClose} hitSlop={12}>
-              <Ionicons name="close" size={22} color={colors.dark.textMuted} />
-            </Pressable>
-          </View>
-
-          {isLoading ? (
-            <View style={styles.loadingWrap}>
-              <ActivityIndicator color={colors.primary.teal} />
-            </View>
-          ) : isError || !data ? (
-            <View style={styles.emptyWrap}>
-              <Text style={styles.emptyTitle}>No Pulse yet</Text>
-              <Text style={styles.emptyBody}>
-                Share something on PulseVerse to start building your Pulse Score.
-              </Text>
-            </View>
-          ) : (
-            <ScrollView
-              style={styles.scroll}
-              contentContainerStyle={styles.scrollContent}
-              showsVerticalScrollIndicator={false}
+            <View
+              style={[
+                styles.header,
+                th.headerBorderColor ? { borderBottomColor: th.headerBorderColor } : null,
+              ]}
             >
-              {highlightShareTier && isOwner && userId ? (
-                <ShareTierCard
-                  userId={userId}
-                  displayName={displayName ?? 'you'}
-                  tier={data.current.tier}
-                  score={data.current.overall}
-                />
-              ) : null}
-
-              <CurrentMonthCard
-                score={data.current}
-                streakDays={data.current.streakDays}
-                isOwner={isOwner}
-              />
-
-              <LifetimeCard
-                lifetimeTotal={data.lifetime.lifetimeTotal}
-                bestMonthScore={data.lifetime.bestMonthScore}
-                bestTier={data.lifetime.bestTier}
-                monthsActive={data.lifetime.monthsActive}
-                anthemMonths={data.lifetime.anthemMonths}
-              />
-
-              <MonthlyHistoryList
-                months={data.months}
-                current={data.current}
-              />
-
-              <View style={styles.footerExplainer}>
-                <Text style={styles.footerExplainerText}>
-                  {PULSE_SCORE_EXPLAINER}
+              <View style={styles.headerIcon}>
+                <Ionicons name="pulse" size={18} color={th.primary} />
+              </View>
+              <View style={styles.headerTextCol}>
+                <Text
+                  style={[
+                    styles.headerTitle,
+                    th.headerTitleColor ? { color: th.headerTitleColor } : null,
+                  ]}
+                >
+                  Pulse History
+                </Text>
+                <Text
+                  style={[
+                    styles.headerSubtitle,
+                    th.headerSubtitleColor ? { color: th.headerSubtitleColor } : null,
+                  ]}
+                >
+                  {displayName ? `${displayName}'s growth on PulseVerse` : 'Your growth on PulseVerse'}
                 </Text>
               </View>
-            </ScrollView>
-          )}
+              <Pressable onPress={onClose} hitSlop={12}>
+                <Ionicons
+                  name="close"
+                  size={22}
+                  color={th.closeIconColor ?? colors.dark.textMuted}
+                />
+              </Pressable>
+            </View>
+
+            {isLoading ? (
+              <View style={styles.loadingWrap}>
+                <ActivityIndicator color={th.primary} />
+              </View>
+            ) : isError || !data ? (
+              <View style={styles.emptyWrap}>
+                <Text
+                  style={[
+                    styles.emptyTitle,
+                    th.emptyTitleColor ? { color: th.emptyTitleColor } : null,
+                  ]}
+                >
+                  No Pulse yet
+                </Text>
+                <Text
+                  style={[
+                    styles.emptyBody,
+                    th.emptyBodyColor ? { color: th.emptyBodyColor } : null,
+                  ]}
+                >
+                  Share something on PulseVerse to start building your Pulse Score.
+                </Text>
+              </View>
+            ) : (
+              <ScrollView
+                style={styles.scroll}
+                contentContainerStyle={styles.scrollContent}
+                showsVerticalScrollIndicator={false}
+              >
+                {highlightShareTier && isOwner && userId ? (
+                  <ShareTierCard
+                    userId={userId}
+                    displayName={displayName ?? 'you'}
+                    tier={data.current.tier}
+                    score={data.current.overall}
+                  />
+                ) : null}
+
+                <CurrentMonthCard
+                  score={data.current}
+                  streakDays={data.current.streakDays}
+                  isOwner={isOwner}
+                />
+
+                <LifetimeCard
+                  lifetimeTotal={data.lifetime.lifetimeTotal}
+                  bestMonthScore={data.lifetime.bestMonthScore}
+                  bestTier={data.lifetime.bestTier}
+                  monthsActive={data.lifetime.monthsActive}
+                  anthemMonths={data.lifetime.anthemMonths}
+                />
+
+                <MonthlyHistoryList
+                  months={data.months}
+                  current={data.current}
+                />
+
+                <View style={styles.footerExplainer}>
+                  <Text
+                    style={[
+                      styles.footerExplainerText,
+                      th.footerTextColor ? { color: th.footerTextColor } : null,
+                    ]}
+                  >
+                    {PULSE_SCORE_EXPLAINER}
+                  </Text>
+                </View>
+              </ScrollView>
+            )}
+          </Pressable>
         </Pressable>
-      </Pressable>
+      </PulseHistorySheetThemeContext.Provider>
     </Modal>
   );
 }
@@ -187,9 +407,16 @@ function CurrentMonthCard({
   streakDays: number;
   isOwner: boolean;
 }) {
+  const th = usePulseHistorySheetTheme();
   const tier = tierForScore(score.overall);
   const weakest = weakestSubScore(score);
   const monthLabel = useMemo(() => formatMonthLabel(score.monthStart), [score.monthStart]);
+  const [expandedSubScore, setExpandedSubScore] = useState<PulseSubScoreKey | null>(null);
+
+  const handleToggleSubScore = useCallback((key: PulseSubScoreKey) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setExpandedSubScore((prev) => (prev === key ? null : key));
+  }, []);
 
   /**
    * Progress toward the next tier. `isAlmostThere` flips true when the
@@ -213,9 +440,11 @@ function CurrentMonthCard({
   }, []);
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, th.cardStyle]}>
       <View style={styles.cardHeaderRow}>
-        <Text style={styles.cardKicker}>This month · {monthLabel}</Text>
+        <Text style={[styles.cardKicker, th.cardKickerColor ? { color: th.cardKickerColor } : null]}>
+          This month · {monthLabel}
+        </Text>
         {streakDays > 1 ? (
           <View style={styles.streakChip}>
             <Ionicons name="flame" size={10} color="#F59E0B" />
@@ -231,9 +460,28 @@ function CurrentMonthCard({
           end={{ x: 1, y: 1 }}
           style={styles.heroRing}
         >
-          <View style={styles.heroInner}>
-            <Text style={styles.heroValue}>{score.overall}</Text>
-            <Text style={styles.heroLabel}>/ 100</Text>
+          <View
+            style={[
+              styles.heroInner,
+              th.heroInnerBg ? { backgroundColor: th.heroInnerBg } : null,
+            ]}
+          >
+            <Text
+              style={[
+                styles.heroValue,
+                th.heroValueColor ? { color: th.heroValueColor } : null,
+              ]}
+            >
+              {score.overall}
+            </Text>
+            <Text
+              style={[
+                styles.heroLabel,
+                th.heroLabelColor ? { color: th.heroLabelColor } : null,
+              ]}
+            >
+              / 100
+            </Text>
           </View>
         </LinearGradient>
 
@@ -246,21 +494,27 @@ function CurrentMonthCard({
           >
             <Text style={[styles.tierChipText, { color: tier.accent }]}>Pulse Score</Text>
           </View>
-          <Text style={styles.tierBlurb}>
+          <Text style={[styles.tierBlurb, th.tierBlurbColor ? { color: th.tierBlurbColor } : null]}>
             One 0–100 number from five signals: Reach, Resonance, Rhythm, Range, and Reciprocity.
           </Text>
         </View>
       </View>
 
       <View style={styles.barsBlock}>
+        <Text style={[styles.barsHint, th.barsHintColor ? { color: th.barsHintColor } : null]}>
+          Tap a score for details
+        </Text>
         {PULSE_SUBSCORES.map((sub) => {
           const val = clampScore(score[sub.key as keyof PulseSubScores]);
           return (
             <SubScoreBar
               key={sub.key}
-              label={sub.label}
+              sub={sub}
               value={val}
               isWeakest={sub.key === weakest.key}
+              isOwner={isOwner}
+              expanded={expandedSubScore === sub.key}
+              onPress={() => handleToggleSubScore(sub.key)}
             />
           );
         })}
@@ -291,7 +545,7 @@ function CurrentMonthCard({
               color="#22C55E"
               style={{ marginRight: 6 }}
             />
-            <Text style={styles.coachText}>
+            <Text style={[styles.coachText, th.coachTextColor ? { color: th.coachTextColor } : null]}>
               <Text style={[styles.coachTextBold, { color: '#22C55E' }]}>
                 Your {monthLabel.split(' ')[0]} Pulse is forming ·{' '}
               </Text>
@@ -314,7 +568,7 @@ function CurrentMonthCard({
               color="#F59E0B"
               style={{ marginRight: 6 }}
             />
-            <Text style={styles.coachText}>
+            <Text style={[styles.coachText, th.coachTextColor ? { color: th.coachTextColor } : null]}>
               <Text style={[styles.coachTextBold, { color: '#F59E0B' }]}>
                 You're at Anthem ·{' '}
               </Text>
@@ -329,7 +583,7 @@ function CurrentMonthCard({
               color={colors.primary.teal}
               style={{ marginRight: 6 }}
             />
-            <Text style={styles.coachText}>
+            <Text style={[styles.coachText, th.coachTextColor ? { color: th.coachTextColor } : null]}>
               <Text style={styles.coachTextBold}>Tip · </Text>
               {weakest.coachNudge}
             </Text>
@@ -360,6 +614,7 @@ function ShareTierCard({
   tier: string;
   score: number;
 }) {
+  const th = usePulseHistorySheetTheme();
   const meta = tierMeta(tier);
   const [busy, setBusy] = useState(false);
 
@@ -399,12 +654,22 @@ function ShareTierCard({
           <Ionicons name="trophy" size={18} color={meta.accent} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.shareTierTitle}>
+          <Text
+            style={[
+              styles.shareTierTitle,
+              th.shareTierTitleColor ? { color: th.shareTierTitleColor } : null,
+            ]}
+          >
             Pulse Score{' '}
             <Text style={{ color: meta.accent }}>{score}</Text>
-            <Text style={{ color: colors.dark.text }}>/100</Text>
+            <Text style={{ color: th.text }}>/100</Text>
           </Text>
-          <Text style={styles.shareTierBody}>
+          <Text
+            style={[
+              styles.shareTierBody,
+              th.shareTierBodyColor ? { color: th.shareTierBodyColor } : null,
+            ]}
+          >
             Share your momentum — every tap opens your profile on PulseVerse.
           </Text>
         </View>
@@ -446,6 +711,7 @@ function AlmostThereNudge({
   glow: string;
   actionLine: string;
 }) {
+  const th = usePulseHistorySheetTheme();
   return (
     <LinearGradient
       colors={[`${accent}30`, `${accent}10`]}
@@ -472,35 +738,146 @@ function AlmostThereNudge({
           </Text>
         </View>
       </View>
-      <Text style={styles.almostThereTitle}>
+      <Text
+        style={[
+          styles.almostThereTitle,
+          th.almostThereTitleColor ? { color: th.almostThereTitleColor } : null,
+        ]}
+      >
         You're <Text style={{ color: accent }}>almost to the next level</Text>.
       </Text>
-      <Text style={styles.almostThereBody}>{actionLine}</Text>
+      <Text
+        style={[
+          styles.almostThereBody,
+          th.almostThereBodyColor ? { color: th.almostThereBodyColor } : null,
+        ]}
+      >
+        {actionLine}
+      </Text>
     </LinearGradient>
   );
 }
 
 function SubScoreBar({
-  label,
+  sub,
   value,
   isWeakest,
+  isOwner,
+  expanded,
+  onPress,
 }: {
-  label: string;
+  sub: PulseSubScoreMeta;
   value: number;
   isWeakest: boolean;
+  isOwner: boolean;
+  expanded: boolean;
+  onPress: () => void;
 }) {
+  const th = usePulseHistorySheetTheme();
   const pct = Math.max(0, Math.min(100, value));
   return (
-    <View style={styles.barRow}>
-      <Text style={[styles.barLabel, isWeakest && styles.barLabelWeakest]}>
-        {label}
-      </Text>
-      <View style={styles.barTrack}>
-        <View style={[styles.barFill, { width: `${pct}%` }]} />
-      </View>
-      <Text style={[styles.barValue, isWeakest && styles.barLabelWeakest]}>
-        {pct}
-      </Text>
+    <View
+      style={[
+        styles.barWrap,
+        expanded && styles.barWrapExpanded,
+        expanded && th.barWrapExpandedBg
+          ? {
+              backgroundColor: th.barWrapExpandedBg,
+              borderColor: th.barWrapExpandedBorder,
+              borderWidth: 1,
+            }
+          : null,
+      ]}
+    >
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [styles.barPressable, pressed && styles.barPressablePressed]}
+        accessibilityRole="button"
+        accessibilityLabel={`${sub.label}, ${pct} out of 100`}
+        accessibilityHint="Shows how this score is calculated"
+        accessibilityState={{ expanded }}
+      >
+        <View style={styles.barRow}>
+          <Text
+            style={[
+              styles.barLabel,
+              th.barLabelColor ? { color: th.barLabelColor } : null,
+              isWeakest && styles.barLabelWeakest,
+            ]}
+          >
+            {sub.label}
+          </Text>
+          <View
+            style={[
+              styles.barTrack,
+              th.barTrackBg ? { backgroundColor: th.barTrackBg } : null,
+            ]}
+          >
+            <View
+              style={[
+                styles.barFill,
+                { width: `${pct}%` },
+                isWeakest && styles.barFillWeakest,
+              ]}
+            />
+          </View>
+          <Text
+            style={[
+              styles.barValue,
+              th.barValueColor ? { color: th.barValueColor } : null,
+              isWeakest && styles.barLabelWeakest,
+            ]}
+          >
+            {pct}
+          </Text>
+          <Ionicons
+            name={expanded ? 'chevron-up' : 'chevron-down'}
+            size={14}
+            color={expanded ? th.primary : th.historyChevronColor ?? colors.dark.textMuted}
+            style={styles.barChevron}
+          />
+        </View>
+      </Pressable>
+
+      {expanded ? (
+        <View style={styles.barDetailPanel}>
+          <Text
+            style={[
+              styles.barDetailLead,
+              th.barDetailLeadColor ? { color: th.barDetailLeadColor } : null,
+            ]}
+          >
+            {sub.description}
+          </Text>
+          {sub.detailBullets.map((bullet) => (
+            <View key={bullet} style={styles.barDetailBulletRow}>
+              <Text style={styles.barDetailBulletMark}>•</Text>
+              <Text
+                style={[
+                  styles.barDetailBulletText,
+                  th.barDetailBulletTextColor ? { color: th.barDetailBulletTextColor } : null,
+                ]}
+              >
+                {bullet}
+              </Text>
+            </View>
+          ))}
+          {isOwner && isWeakest ? (
+            <View style={styles.barDetailTip}>
+              <Ionicons name="sparkles" size={12} color={th.primary} />
+              <Text
+                style={[
+                  styles.barDetailTipText,
+                  th.barDetailTipTextColor ? { color: th.barDetailTipTextColor } : null,
+                ]}
+              >
+                <Text style={styles.barDetailTipBold}>Tip · </Text>
+                {sub.coachNudge}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -522,10 +899,13 @@ function LifetimeCard({
   monthsActive: number;
   anthemMonths: number;
 }) {
+  const th = usePulseHistorySheetTheme();
   const best = tierMeta(bestTier);
   return (
-    <View style={styles.card}>
-      <Text style={styles.cardKicker}>Lifetime</Text>
+    <View style={[styles.card, th.cardStyle]}>
+      <Text style={[styles.cardKicker, th.cardKickerColor ? { color: th.cardKickerColor } : null]}>
+        Lifetime
+      </Text>
       <View style={styles.lifetimeRow}>
         <LifetimeStat
           label="Total"
@@ -564,17 +944,30 @@ function LifetimeStat({
   suffix?: string;
   accent: string;
 }) {
+  const th = usePulseHistorySheetTheme();
   return (
     <View style={styles.lifetimeCell}>
       <Text style={[styles.lifetimeValue, { color: accent }]} numberOfLines={1}>
         {value}
       </Text>
       {suffix ? (
-        <Text style={styles.lifetimeSuffix} numberOfLines={1}>
+        <Text
+          style={[
+            styles.lifetimeSuffix,
+            th.lifetimeSuffixColor ? { color: th.lifetimeSuffixColor } : null,
+          ]}
+          numberOfLines={1}
+        >
           {suffix}
         </Text>
       ) : null}
-      <Text style={styles.lifetimeLabel} numberOfLines={1}>
+      <Text
+        style={[
+          styles.lifetimeLabel,
+          th.lifetimeLabelColor ? { color: th.lifetimeLabelColor } : null,
+        ]}
+        numberOfLines={1}
+      >
         {label}
       </Text>
     </View>
@@ -592,6 +985,7 @@ function MonthlyHistoryList({
   months: PulseMonthRecord[];
   current: PulseScoreSnapshot;
 }) {
+  const th = usePulseHistorySheetTheme();
   /**
    * Drop the current (not-finalized) month — already shown in hero —
    * and show only the completed chapters. Most-recent first.
@@ -615,15 +1009,22 @@ function MonthlyHistoryList({
 
   if (finalized.length === 0) {
     return (
-      <View style={styles.card}>
-        <Text style={styles.cardKicker}>Monthly history</Text>
+      <View style={[styles.card, th.cardStyle]}>
+        <Text style={[styles.cardKicker, th.cardKickerColor ? { color: th.cardKickerColor } : null]}>
+          Monthly history
+        </Text>
         <View style={styles.historyEmptyWrap}>
           <Ionicons
             name="calendar-outline"
             size={20}
-            color={colors.dark.textMuted}
+            color={th.historyChevronColor ?? colors.dark.textMuted}
           />
-          <Text style={styles.historyEmptyText}>
+          <Text
+            style={[
+              styles.historyEmptyText,
+              th.historyEmptyTextColor ? { color: th.historyEmptyTextColor } : null,
+            ]}
+          >
             Your first month isn't finalized yet. Come back on the 1st to see it here.
           </Text>
         </View>
@@ -632,10 +1033,14 @@ function MonthlyHistoryList({
   }
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, th.cardStyle]}>
       <View style={styles.cardHeaderRow}>
-        <Text style={styles.cardKicker}>Monthly history</Text>
-        <Text style={styles.historyHint}>Tap to compare</Text>
+        <Text style={[styles.cardKicker, th.cardKickerColor ? { color: th.cardKickerColor } : null]}>
+          Monthly history
+        </Text>
+        <Text style={[styles.historyHint, th.historyHintColor ? { color: th.historyHintColor } : null]}>
+          Tap to compare
+        </Text>
       </View>
       <View style={styles.historyBlock}>
         {finalized.map((m) => {
@@ -668,6 +1073,7 @@ function MonthHistoryItem({
   isOpen: boolean;
   onToggle: () => void;
 }) {
+  const th = usePulseHistorySheetTheme();
   const t = tierMeta(month.tier);
   const overallDelta = current.overall - month.overall;
 
@@ -681,7 +1087,12 @@ function MonthHistoryItem({
         accessibilityState={{ expanded: isOpen }}
       >
         <View style={styles.historyMonthCol}>
-          <Text style={styles.historyMonth}>
+          <Text
+            style={[
+              styles.historyMonth,
+              th.historyMonthColor ? { color: th.historyMonthColor } : null,
+            ]}
+          >
             {formatMonthLabel(month.monthStart)}
           </Text>
         </View>
@@ -701,7 +1112,7 @@ function MonthHistoryItem({
         <Ionicons
           name={isOpen ? 'chevron-up' : 'chevron-down'}
           size={14}
-          color={colors.dark.textMuted}
+          color={th.historyChevronColor ?? colors.dark.textMuted}
           style={styles.historyChevron}
         />
       </Pressable>
@@ -710,7 +1121,12 @@ function MonthHistoryItem({
         <View style={styles.compareBlock}>
           {/* Headline: "This month vs April · +8" */}
           <View style={styles.compareHeadline}>
-            <Text style={styles.compareHeadlineText}>
+            <Text
+              style={[
+                styles.compareHeadlineText,
+                th.compareHeadlineColor ? { color: th.compareHeadlineColor } : null,
+              ]}
+            >
               This month vs {formatMonthLabel(month.monthStart).split(' ')[0]}
             </Text>
             <DeltaPill delta={overallDelta} bigger />
@@ -747,21 +1163,42 @@ function CompareRow({
   past: number;
   curr: number;
 }) {
+  const th = usePulseHistorySheetTheme();
   const delta = curr - past;
   return (
     <View style={styles.compareRow}>
-      <Text style={styles.compareLabel} numberOfLines={1}>
+      <Text
+        style={[
+          styles.compareLabel,
+          th.compareLabelColor ? { color: th.compareLabelColor } : null,
+        ]}
+        numberOfLines={1}
+      >
         {label}
       </Text>
       <View style={styles.compareNums}>
-        <Text style={styles.compareNumPast}>{past}</Text>
+        <Text
+          style={[
+            styles.compareNumPast,
+            th.compareNumPastColor ? { color: th.compareNumPastColor } : null,
+          ]}
+        >
+          {past}
+        </Text>
         <Ionicons
           name="arrow-forward"
           size={10}
-          color={colors.dark.textMuted}
+          color={th.historyChevronColor ?? colors.dark.textMuted}
           style={{ marginHorizontal: 4 }}
         />
-        <Text style={styles.compareNumCurr}>{curr}</Text>
+        <Text
+          style={[
+            styles.compareNumCurr,
+            th.compareNumCurrColor ? { color: th.compareNumCurrColor } : null,
+          ]}
+        >
+          {curr}
+        </Text>
       </View>
       <DeltaPill delta={delta} />
     </View>
@@ -989,7 +1426,31 @@ const styles = StyleSheet.create({
   },
 
   // Bars
-  barsBlock: { gap: 9 },
+  barsBlock: { gap: 6 },
+  barsHint: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.dark.textMuted,
+    letterSpacing: 0.35,
+    textTransform: 'uppercase',
+    marginBottom: 2,
+  },
+  barWrap: {
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  barWrapExpanded: {
+    backgroundColor: 'rgba(20,184,166,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(20,184,166,0.22)',
+  },
+  barPressable: {
+    paddingVertical: 6,
+    paddingHorizontal: 4,
+  },
+  barPressablePressed: {
+    opacity: 0.88,
+  },
   barRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1014,6 +1475,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary.teal,
     borderRadius: 3,
   },
+  barFillWeakest: {
+    backgroundColor: '#F59E0B',
+  },
   barValue: {
     width: 30,
     textAlign: 'right',
@@ -1021,6 +1485,58 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: colors.dark.text,
     fontVariant: ['tabular-nums'],
+  },
+  barChevron: {
+    width: 16,
+    marginLeft: -2,
+  },
+  barDetailPanel: {
+    paddingHorizontal: spacing.sm,
+    paddingBottom: spacing.sm,
+    gap: 6,
+  },
+  barDetailLead: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: colors.dark.text,
+    lineHeight: 18,
+  },
+  barDetailBulletRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+    paddingRight: spacing.xs,
+  },
+  barDetailBulletMark: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.primary.teal,
+    fontWeight: '800',
+  },
+  barDetailBulletText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.dark.textSecondary,
+  },
+  barDetailTip: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
+    marginTop: 4,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(20,184,166,0.18)',
+  },
+  barDetailTipText: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.dark.textSecondary,
+  },
+  barDetailTipBold: {
+    color: colors.primary.teal,
+    fontWeight: '800',
   },
 
   // Coach

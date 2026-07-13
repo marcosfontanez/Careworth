@@ -35,6 +35,8 @@ export interface DraftData {
   commentsOnPhoto?: boolean;
   /** Photo composer extras (crash restore). */
   scheduledAtIso?: string;
+  /** Serialized PostSoundAttachment JSON for photo/carousel composer. */
+  postSoundAttachment?: string;
   educationOnDraft?: boolean;
   educationCitationsDraft?: Array<{ label: string; url: string; doi?: string; lastReviewed?: string }>;
   imageLayoutPreset?: string;

@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, Platform, Pressable, TouchableOpacity } from 'react-native';
-import { BlurView } from 'expo-blur';
+import React, { useEffect, memo } from 'react';
+import { View, Text, StyleSheet, Platform } from 'react-native';
+import { Pressable, TouchableOpacity } from 'react-native-gesture-handler';import { BlurView } from 'expo-blur';
 import Animated, {
   FadeInDown,
   FadeOutDown,
@@ -39,15 +39,19 @@ interface Props {
   onReport?: () => void;
   /** TikTok-style rotating sound disc — shown below actions for video */
   videoSoundSlot?: React.ReactNode;
+  /** Feed: only the snapped page gets full border motion. */
+  borderMotionActive?: boolean;
+  /** Pause premium border overlays while the feed list is scrolling. */
+  pauseBorderMotion?: boolean;
 }
 
-export function FeedActionRail(props: Props) {
+export const FeedActionRail = memo(function FeedActionRail(props: Props) {
   const compactEnabled = useFeatureFlags((s) => s.feedCompactActionRail);
   if (!compactEnabled) {
     return <ClassicRail {...props} />;
   }
   return <CompactRail {...props} />;
-}
+});
 
 /* -------------------------------------------------------------------------- */
 /* Compact / expandable rail (new premium behavior)                            */
@@ -68,6 +72,8 @@ function CompactRail({
   onGift,
   onReport,
   videoSoundSlot,
+  borderMotionActive = false,
+  pauseBorderMotion = false,
 }: Props) {
   const expanded = useFeedActionRailStore((s) => s.expanded);
   const hasExpandedOnce = useFeedActionRailStore((s) => s.hasExpandedOnce);
@@ -200,7 +206,7 @@ function CompactRail({
           onPress={() => toggleExpanded(!expanded)}
           hitSlop={10}
           accessibilityRole="button"
-          accessibilityLabel={expanded ? 'Collapse video actions' : 'Expand video actions'}
+          accessibilityLabel={expanded ? 'Collapse feed overlays' : 'Expand feed overlays'}
           style={styles.chevronBadge}
         >
           {showHint ? <Animated.View style={[styles.chevronHint, hintStyle]} pointerEvents="none" /> : null}
@@ -218,13 +224,9 @@ function CompactRail({
         {/* Avatar — always visible, bottom-anchored so it never jumps. */}
         <View style={styles.avatarWrap}>
           <Pressable
-            onPress={expanded ? onProfile : () => toggleExpanded(true)}
+            onPress={onProfile}
             accessibilityRole="button"
-            accessibilityLabel={
-              expanded
-                ? `Open creator profile for ${post.creator.displayName}`
-                : 'Expand video actions'
-            }
+            accessibilityLabel={`Open creator profile for ${post.creator.displayName}`}
             style={styles.avatarRing}
           >
             <AvatarDisplay
@@ -233,6 +235,10 @@ function CompactRail({
               prioritizeRemoteAvatar
               ringColor="rgba(255,255,255,0.92)"
               pulseFrame={pulseFrameFromUser(post.creator.pulseAvatarFrame)}
+              motionPriority={borderMotionActive ? 'feed-active' : 'feed-inactive'}
+              motionActive={borderMotionActive}
+              isScrolling={pauseBorderMotion}
+              debugInstanceId={post.id}
             />
           </Pressable>
           {expanded && !isFollowing ? (
@@ -244,6 +250,11 @@ function CompactRail({
             >
               <Ionicons name="add" size={14} color={pulseColors.onAccent} />
             </Pressable>
+          ) : null}
+          {!expanded ? (
+            <Text style={styles.collapsedViewCount} accessibilityLabel={`${formatCount(post.viewCount)} views`}>
+              {formatCount(post.viewCount)} views
+            </Text>
           ) : null}
         </View>
       </View>
@@ -270,6 +281,8 @@ function ClassicRail({
   onGift,
   onReport,
   videoSoundSlot,
+  borderMotionActive = false,
+  pauseBorderMotion = false,
 }: Props) {
   const action = (fn: () => void) => () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -295,6 +308,10 @@ function ClassicRail({
               prioritizeRemoteAvatar
               ringColor="rgba(255,255,255,0.92)"
               pulseFrame={pulseFrameFromUser(post.creator.pulseAvatarFrame)}
+              motionPriority={borderMotionActive ? 'feed-active' : 'feed-inactive'}
+              motionActive={borderMotionActive}
+              isScrolling={pauseBorderMotion}
+              debugInstanceId={post.id}
             />
           </Pressable>
           {!isFollowing && (
@@ -398,7 +415,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 8,
     bottom: 112,
-    zIndex: 10,
+    zIndex: 20,
+    elevation: 20,
     alignItems: 'center',
   },
 
@@ -521,4 +539,14 @@ const styles = StyleSheet.create({
     ...textShadow,
   },
   actionCountMuted: { opacity: 0.72 },
+  collapsedViewCount: {
+    marginTop: 6,
+    color: pulseColors.textSecondary,
+    ...pulseTypography.caption,
+    fontSize: 11,
+    fontWeight: '700',
+    textAlign: 'center',
+    maxWidth: 72,
+    ...textShadow,
+  },
 });

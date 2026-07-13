@@ -11,12 +11,14 @@ import { COMMUNITY_WALL_PAGE_SIZE } from '@/lib/communityWallPostsCache';
 import { mergePinnedCommunityPosts, type CommunityPostPinRow } from '@/lib/communityPostPins';
 import type { Post, FeedType, PostType, SoundLibraryRow, ViralSoundRow, Role, Specialty, PostReactionCounts, PostReactionKind } from '@/types';
 import { normalizePostReactionKind } from '@/lib/postReactions';
+import { platformRateLimitUserMessage } from '@/lib/platformRateLimit';
 import { escapePostgrestIlike } from '@/lib/searchQuery';
 import { feedSignalsService } from '@/services/supabase/feedSignals';
 import { profilesService } from '@/services/supabase/profiles';
 import { getBlockRelationship } from '@/services/supabase/blocks';
 import { profileRowToCreatorSummary, unknownCreatorSummary } from '@/services/supabase/profileRowMapper';
 import { callRankedFeedRpc } from '@/lib/feedRankerRpc';
+import { parsePostSoundMetadata, type PostSoundMetadata } from '@/lib/postSound/types';
 
 /** Read path masks anonymous creator_id (migration 215). Writes stay on `posts`. */
 function fromPostsViewerSafe() {
@@ -199,6 +201,20 @@ function rowToPost(row: any): Post {
         ? Number(row.clip_end_seconds)
         : undefined,
     soundSourceMediaUrl: normalizeMediaUrl(row.sound_source_media_url),
+    postSoundSource:
+      row.post_sound_source === 'pulseverse_sound' || row.post_sound_source === 'uploaded_sound'
+        ? row.post_sound_source
+        : undefined,
+    postSoundId: row.post_sound_id ? String(row.post_sound_id) : undefined,
+    postSoundMetadata: parsePostSoundMetadata(row.post_sound_metadata),
+    postSoundStartMs:
+      row.post_sound_start_ms != null && Number.isFinite(Number(row.post_sound_start_ms))
+        ? Number(row.post_sound_start_ms)
+        : undefined,
+    postSoundDurationMs:
+      row.post_sound_duration_ms != null && Number.isFinite(Number(row.post_sound_duration_ms))
+        ? Number(row.post_sound_duration_ms)
+        : undefined,
     duetParentId: row.duet_parent_id ? String(row.duet_parent_id) : undefined,
     ...(duetLay ? { duetLayoutMode: duetLay } : {}),
     evidenceUrl: row.evidence_url?.trim() || undefined,
@@ -307,6 +323,11 @@ const POST_SELECT = [
   'sound_title',
   'sound_source_post_id',
   'sound_source_media_url',
+  'post_sound_source',
+  'post_sound_id',
+  'post_sound_metadata',
+  'post_sound_start_ms',
+  'post_sound_duration_ms',
   'stitch_source_post_id',
   'source_live_stream_id',
   'source_post_id',
@@ -375,6 +396,8 @@ const POST_SELECT_FEED = [
   'sound_title',
   'sound_source_post_id',
   'sound_source_media_url',
+  'post_sound_source',
+  'post_sound_id',
   'stitch_source_post_id',
   'source_live_stream_id',
   'source_post_id',
@@ -1292,17 +1315,94 @@ export const postsService = {
   },
 
   async getPostsUsingSoundSource(sourcePostId: string, limit = 30, viewerId?: string | null): Promise<Post[]> {
-    const { data, error } = await supabase
+    const { posts } = await this.getPostsBySound(sourcePostId, limit, null, viewerId);
+    return posts;
+  },
+
+  async getSoundUsageCount(sourcePostId: string): Promise<number> {
+    const id = sourcePostId.trim();
+    if (!id) return 0;
+
+    try {
+      const { data, error } = await (supabase as any).rpc('get_sound_usage_count', {
+        p_source_post_id: id,
+      });
+      if (!error && data != null && Number.isFinite(Number(data))) {
+        return Math.max(0, Number(data));
+      }
+    } catch {
+      /* fallback below */
+    }
+
+    const [{ count: remixCount }, { count: photoCount }] = await Promise.all([
+      supabase
+        .from('posts')
+        .select('id', { count: 'exact', head: true })
+        .eq('sound_source_post_id', id)
+        .eq('privacy_mode', 'public'),
+      (supabase.from('posts') as any)
+        .select('id', { count: 'exact', head: true })
+        .eq('post_sound_source', 'pulseverse_sound')
+        .eq('post_sound_id', id)
+        .eq('privacy_mode', 'public'),
+    ]);
+
+    return Math.max(0, (remixCount ?? 0) + (photoCount ?? 0) + 1);
+  },
+
+  async getPostsBySound(
+    sourcePostId: string,
+    limit = 30,
+    cursor?: string | null,
+    viewerId?: string | null,
+  ): Promise<{ posts: Post[]; nextCursor: string | null }> {
+    const id = sourcePostId.trim();
+    if (!id) return { posts: [], nextCursor: null };
+
+    let remixQuery = supabase
       .from('posts')
       .select(POST_SELECT)
-      .eq('sound_source_post_id', sourcePostId)
+      .eq('sound_source_post_id', id)
       .order('created_at', { ascending: false })
-      .limit(limit);
-    if (error) throw error;
-    return finalizePostsForViewer(
-      (data ?? []).map(rowToPost).filter(postIsLiveForPublicSurface),
-      viewerId,
-    );
+      .limit(limit + 8);
+
+    if (cursor?.trim()) {
+      remixQuery = remixQuery.lt('created_at', cursor.trim());
+    }
+
+    let photoQuery = (supabase.from('posts') as any)
+      .select(POST_SELECT)
+      .eq('post_sound_source', 'pulseverse_sound')
+      .eq('post_sound_id', id)
+      .order('created_at', { ascending: false })
+      .limit(limit + 8);
+
+    if (cursor?.trim()) {
+      photoQuery = photoQuery.lt('created_at', cursor.trim());
+    }
+
+    const [{ data: remixRows, error: remixErr }, { data: photoRows, error: photoErr }] =
+      await Promise.all([remixQuery, photoQuery]);
+
+    if (remixErr) throw remixErr;
+    if (photoErr) throw photoErr;
+
+    const seen = new Set<string>();
+    const merged: Post[] = [];
+    for (const row of [...(remixRows ?? []), ...(photoRows ?? [])]) {
+      const mapped = rowToPost(row);
+      if (!postIsLiveForPublicSurface(mapped)) continue;
+      if (seen.has(mapped.id)) continue;
+      seen.add(mapped.id);
+      merged.push(mapped);
+    }
+    merged.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+
+    const finalized = finalizePostsForViewer(merged, viewerId);
+    const page = finalized.slice(0, limit);
+    const nextCursor =
+      finalized.length > limit && page.length > 0 ? page[page.length - 1]!.createdAt : null;
+    return { posts: page, nextCursor };
   },
 
   getRankedFeed: runRankedForYouFeed,
@@ -1641,6 +1741,11 @@ export const postsService = {
     sound_title?: string | null;
     sound_source_post_id?: string | null;
     sound_source_media_url?: string | null;
+    post_sound_source?: 'pulseverse_sound' | 'uploaded_sound' | null;
+    post_sound_id?: string | null;
+    post_sound_metadata?: PostSoundMetadata | Record<string, unknown> | null;
+    post_sound_start_ms?: number | null;
+    post_sound_duration_ms?: number | null;
     /** Migration 183 — feed stitch / combine Part 1 attribution. */
     stitch_source_post_id?: string | null;
     /** Migration 207/210 — live or feed clip lineage. */
@@ -1707,6 +1812,11 @@ export const postsService = {
       sound_title: soundTitleIn,
       sound_source_post_id: soundSourceIn,
       sound_source_media_url: soundMediaIn,
+      post_sound_source: postSoundSourceIn,
+      post_sound_id: postSoundIdIn,
+      post_sound_metadata: postSoundMetadataIn,
+      post_sound_start_ms: postSoundStartMsIn,
+      post_sound_duration_ms: postSoundDurationMsIn,
       stitch_source_post_id: stitchSourcePostIdIn,
       source_live_stream_id: sourceLiveStreamIdIn,
       source_post_id: sourcePostIdIn,
@@ -1774,10 +1884,51 @@ export const postsService = {
     if (sh && ['day', 'night', 'weekend', 'any'].includes(sh)) insertPayload.shift_context = sh;
 
     /**
-     * Creator-tools fields (migration 090). We collect the new keys into a
-     * separate map so we can retry without them if the columns aren't present.
+     * Creator-tools + Phase 1 post-sound fields (migration 090 / 306).
+     * Kept separate from {@link insertPayload} so we can retry without them
+     * when the DB schema has not caught up yet.
      */
+    const postSoundExtension: Record<string, unknown> = {};
+
+    const pss = postSoundSourceIn != null ? String(postSoundSourceIn).trim() : '';
+    if (pss === 'pulseverse_sound' || pss === 'uploaded_sound') {
+      postSoundExtension.post_sound_source = pss;
+    }
+    const psid = postSoundIdIn != null ? String(postSoundIdIn).trim() : '';
+    if (psid) postSoundExtension.post_sound_id = psid.slice(0, 120);
+    if (postSoundMetadataIn && typeof postSoundMetadataIn === 'object') {
+      const meta = postSoundMetadataIn as Record<string, unknown>;
+      const title = meta.title != null ? String(meta.title).trim().slice(0, 120) : '';
+      const source = meta.source != null ? String(meta.source).trim() : '';
+      if (title && (source === 'pulseverse_sound' || source === 'uploaded_sound')) {
+        postSoundExtension.post_sound_metadata = {
+          source,
+          title,
+          ...(meta.artist != null && String(meta.artist).trim()
+            ? { artist: String(meta.artist).trim().slice(0, 120) }
+            : {}),
+          ...(meta.artwork_url != null && String(meta.artwork_url).trim()
+            ? { artwork_url: String(meta.artwork_url).trim().slice(0, 500) }
+            : {}),
+          ...(meta.duration_ms != null && Number.isFinite(Number(meta.duration_ms))
+            ? { duration_ms: Math.max(0, Math.floor(Number(meta.duration_ms))) }
+            : {}),
+          ...(meta.from_video === true ? { from_video: true } : {}),
+          ...(meta.original_filename != null && String(meta.original_filename).trim()
+            ? { original_filename: String(meta.original_filename).trim().slice(0, 120) }
+            : {}),
+        };
+      }
+    }
+    if (postSoundStartMsIn != null && Number.isFinite(Number(postSoundStartMsIn))) {
+      postSoundExtension.post_sound_start_ms = Math.max(0, Math.floor(Number(postSoundStartMsIn)));
+    }
+    if (postSoundDurationMsIn != null && Number.isFinite(Number(postSoundDurationMsIn))) {
+      postSoundExtension.post_sound_duration_ms = Math.max(0, Math.floor(Number(postSoundDurationMsIn)));
+    }
+
     const extensionPayload: Record<string, unknown> = {};
+
     if (isEducationIn === true) extensionPayload.is_education = true;
     if (educationCitationsIn != null) {
       const safe = (Array.isArray(educationCitationsIn) ? educationCitationsIn : [])
@@ -1888,7 +2039,26 @@ export const postsService = {
     const weeklyPromptId = weeklyPromptIdIn != null ? String(weeklyPromptIdIn).trim() : '';
     if (weeklyPromptId) extensionPayload.weekly_prompt_id = weeklyPromptId;
 
-    const fullPayload = { ...insertPayload, ...extensionPayload };
+    const fullPayload = { ...insertPayload, ...postSoundExtension, ...extensionPayload };
+
+    const isUnknownColumnError = (err: unknown): boolean => {
+      const row = err as { code?: string; message?: string } | null;
+      return Boolean(
+        row &&
+          (row.code === '42703' ||
+            /column .* does not exist|could not find .* column/i.test(row.message ?? '')),
+      );
+    };
+
+    /** Migration 306/307 drift — old DB may only allow apple_music, or columns may be missing. */
+    const isPostSoundExtensionError = (err: unknown): boolean => {
+      if (isUnknownColumnError(err)) return true;
+      const row = err as { code?: string; message?: string } | null;
+      return Boolean(
+        row?.code === '23514' &&
+          /posts_post_sound_source_check|post_sound_source/i.test(row.message ?? ''),
+      );
+    };
 
     let inserted: { data: unknown; error: unknown } = await supabase
       .from('posts')
@@ -1896,23 +2066,31 @@ export const postsService = {
       .select(POST_SELECT)
       .single();
 
+    if (isPostSoundExtensionError(inserted.error) && Object.keys(postSoundExtension).length > 0) {
+      if (__DEV__) {
+        console.warn(
+          '[postsService.create] post_sound schema mismatch; retrying with legacy sound fields only.',
+          (inserted.error as { message?: string })?.message,
+        );
+      }
+      inserted = await supabase
+        .from('posts')
+        .insert({ ...insertPayload, ...extensionPayload } as any)
+        .select(POST_SELECT)
+        .single();
+    }
+
     /**
      * If the migration adding creator-tools columns hasn't been run yet, the
      * insert will fail with a "column ... does not exist" Postgres error.
      * We strip the extension fields and retry once so the post still goes
      * through.
      */
-    const errAny = inserted.error as { code?: string; message?: string } | null;
-    const isUnknownColumn =
-      errAny &&
-      (errAny.code === '42703' ||
-        /column .* does not exist|could not find .* column/i.test(errAny.message ?? ''));
-
-    if (isUnknownColumn && Object.keys(extensionPayload).length > 0) {
+    if (isUnknownColumnError(inserted.error) && Object.keys(extensionPayload).length > 0) {
       if (__DEV__) {
         console.warn(
           '[postsService.create] creator-tools columns missing; retrying without them.',
-          errAny?.message,
+          (inserted.error as { message?: string })?.message,
         );
       }
       inserted = await supabase
@@ -1922,8 +2100,24 @@ export const postsService = {
         .single();
     }
 
-    if (inserted.error) throw inserted.error;
-    return finalizePostsForViewer([rowToPost(inserted.data as never)], post.creator_id)[0]!;
+    if (inserted.error) {
+      const limited = platformRateLimitUserMessage(inserted.error);
+      throw new Error(limited ?? (inserted.error as { message?: string }).message ?? 'Failed to create post');
+    }
+    let created = finalizePostsForViewer([rowToPost(inserted.data as never)], post.creator_id)[0]!;
+    if (!created.postSoundMetadata && postSoundMetadataIn) {
+      const parsedMeta = parsePostSoundMetadata(postSoundMetadataIn);
+      if (parsedMeta) {
+        created = {
+          ...created,
+          postSoundMetadata: parsedMeta,
+          postSoundSource:
+            pss === 'pulseverse_sound' || pss === 'uploaded_sound' ? pss : created.postSoundSource,
+          postSoundId: psid || created.postSoundId,
+        };
+      }
+    }
+    return created;
   },
 
   async toggleLike(userId: string, postId: string): Promise<boolean> {
@@ -1935,12 +2129,19 @@ export const postsService = {
       .single();
 
     if (existing) {
-      await supabase.from('post_likes').delete().eq('id', existing.id);
+      const { error } = await supabase.from('post_likes').delete().eq('id', existing.id);
+      if (error) {
+        throw new Error(platformRateLimitUserMessage(error) ?? error.message);
+      }
       return false;
-    } else {
-      await supabase.from('post_likes').insert({ user_id: userId, post_id: postId, reaction: 'heart' });
-      return true;
     }
+    const { error } = await supabase
+      .from('post_likes')
+      .insert({ user_id: userId, post_id: postId, reaction: 'heart' });
+    if (error) {
+      throw new Error(platformRateLimitUserMessage(error) ?? error.message);
+    }
+    return true;
   },
 
   /**

@@ -43,6 +43,9 @@ Select-String -Path android\app\src\main\AndroidManifest.xml -Pattern "com.andro
 | `com.pulseverse.border.emerald_renewal_may_2026.android` | **One-time** | `border-emerald-renewal-may-2026` (through **May 31, 2026** 11:59 PM Eastern) |
 | `com.pulseverse.border.pride_month_2026.android` | **One-time** | `border-pride-month-2026` (through **June 30, 2026** 11:59 PM Eastern) |
 | `com.pulseverse.border.juneteenth_2026.android` | **One-time** | `border-juneteenth-2026-charity` (through **June 30, 2026** 11:59 PM Eastern) |
+| `com.pulseverse.border.class_of_2026.android` | **One-time** | `border-class-of-2026` (through **June 30, 2026** 11:59 PM Eastern) |
+| `com.pulseverse.border.shark_week_2026.android` | **One-time** | `border-shark-week-2026` (July 2026 premium flagship) |
+| `com.pulseverse.border.world_chocolate_day_2026.android` | **One-time** | `border-world-chocolate-day-2026-charity` (July 2026 charity — proceeds to No Kid Hungry) |
 
 **Retired (do not create or sell):** `border_neon_blue`, `border_gold_pulse` — removed in migration **228**.
 

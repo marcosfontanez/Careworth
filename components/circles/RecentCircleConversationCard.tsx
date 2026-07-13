@@ -1,5 +1,5 @@
-import React, { memo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { memo, useMemo } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
@@ -8,6 +8,9 @@ import { pulseImageListThumbProps } from '@/lib/pulseImage';
 import { formatCount, timeAgo } from '@/utils/format';
 import { isDemoCatalogMediaUrl } from '@/utils/postPreviewMedia';
 import type { RecentCircleActivity } from '@/types';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { AppThemedCardShell } from '@/components/theme/AppThemedCardShell';
+import { getCircleCardFillStyle } from '@/lib/circles/circleThemedCard';
 
 type IonName = ComponentProps<typeof Ionicons>['name'];
 
@@ -27,14 +30,16 @@ function PreviewLead({
   uri,
   accent,
   fallbackIcon,
+  wrapStyle,
 }: {
   uri: string | undefined;
   accent: string;
   fallbackIcon: IonName;
+  wrapStyle: StyleProp<ViewStyle>;
 }) {
   const show = Boolean(uri);
   return (
-    <View style={[styles.leadWrap, { borderColor: accent + '44' }]}>
+    <View style={wrapStyle}>
       {show ? (
         <Image source={{ uri: uri! }} style={styles.leadImage} contentFit="cover" {...pulseImageListThumbProps} />
       ) : (
@@ -49,37 +54,51 @@ export const RecentCircleConversationCard = memo(function RecentCircleConversati
   accent,
   onPress,
 }: Props) {
+  const { currentTheme: theme } = useAppTheme();
+  const cardStyle = useMemo(() => [styles.card, getCircleCardFillStyle(theme)], [theme]);
+  const leadWrapStyle = useMemo(
+    () => [styles.leadWrap, { borderColor: accent + '44', backgroundColor: theme.surface }],
+    [accent, theme.surface],
+  );
+  const titleStyle = useMemo(() => [styles.title, { color: theme.text }], [theme.text]);
+  const previewStyle = useMemo(() => [styles.preview, { color: theme.textMuted }], [theme.textMuted]);
+  const metaStyle = useMemo(() => [styles.meta, { color: theme.textMuted }], [theme.textMuted]);
+  const dotStyle = useMemo(() => [styles.dot, { color: theme.textMuted }], [theme.textMuted]);
+  const timeStyle = useMemo(() => [styles.time, { color: theme.textMuted }], [theme.textMuted]);
+
   if (item.kind === 'thread') {
     const { thread, lastInvolvedAt } = item;
     const previewRaw = (thread.body ?? '').trim().slice(0, 100);
     const circleLabel = thread.circleName?.trim() || thread.circleSlug || 'Circle';
     const thumbUri = listPreviewUri(thread.mediaThumbUrl);
     return (
-      <TouchableOpacity activeOpacity={0.88} onPress={onPress} style={styles.touch}>
-        <View style={[styles.card, { borderColor: colors.dark.border }]}>
-          <PreviewLead uri={thumbUri} accent={accent} fallbackIcon="chatbubbles-outline" />
+      <AppThemedCardShell borderRadius={rhythm.cardRadius} style={styles.touch}>
+      <TouchableOpacity activeOpacity={0.88} onPress={onPress} style={styles.touchInner}>
+        <View style={cardStyle}>
+          <PreviewLead uri={thumbUri} accent={accent} fallbackIcon="chatbubbles-outline" wrapStyle={leadWrapStyle} />
           <View style={styles.body}>
-            <Text style={styles.title} numberOfLines={2}>
+            <Text style={titleStyle} numberOfLines={2}>
               {thread.title}
             </Text>
-            <Text style={styles.preview} numberOfLines={1}>
+            <Text style={previewStyle} numberOfLines={1}>
               {previewRaw.length > 0 ? `${previewRaw}${previewRaw.length >= 100 ? '…' : ''}` : '\u00a0'}
             </Text>
             <View style={styles.metaRow}>
               <Text style={[styles.circle, { color: accent }]} numberOfLines={1}>
                 {circleLabel}
               </Text>
-              <Text style={styles.dot}>·</Text>
-              <Text style={styles.meta}>
+              <Text style={dotStyle}>·</Text>
+              <Text style={metaStyle}>
                 {formatCount(thread.replyCount)} {thread.replyCount === 1 ? 'reply' : 'replies'}
               </Text>
-              <Text style={styles.dot}>·</Text>
-              <Text style={styles.time}>{timeAgo(lastInvolvedAt)}</Text>
+              <Text style={dotStyle}>·</Text>
+              <Text style={timeStyle}>{timeAgo(lastInvolvedAt)}</Text>
             </View>
           </View>
-          <Ionicons name="chevron-forward" size={17} color={colors.dark.textMuted} />
+          <Ionicons name="chevron-forward" size={17} color={theme.textMuted} />
         </View>
       </TouchableOpacity>
+      </AppThemedCardShell>
     );
   }
 
@@ -88,36 +107,39 @@ export const RecentCircleConversationCard = memo(function RecentCircleConversati
   const previewTrim = w.preview.trim();
   const thumbUri = listPreviewUri(w.previewThumbUrl);
   return (
-    <TouchableOpacity activeOpacity={0.88} onPress={onPress} style={styles.touch}>
-      <View style={[styles.card, { borderColor: colors.dark.border }]}>
-        <PreviewLead uri={thumbUri} accent={accent} fallbackIcon="images-outline" />
+    <AppThemedCardShell borderRadius={rhythm.cardRadius} style={styles.touch}>
+    <TouchableOpacity activeOpacity={0.88} onPress={onPress} style={styles.touchInner}>
+      <View style={cardStyle}>
+        <PreviewLead uri={thumbUri} accent={accent} fallbackIcon="images-outline" wrapStyle={leadWrapStyle} />
         <View style={styles.body}>
-          <Text style={styles.title} numberOfLines={2}>
+          <Text style={titleStyle} numberOfLines={2}>
             {w.title}
           </Text>
-          <Text style={styles.preview} numberOfLines={1}>
+          <Text style={previewStyle} numberOfLines={1}>
             {previewTrim.length > 0 && previewTrim !== w.title ? previewTrim : '\u00a0'}
           </Text>
           <View style={styles.metaRow}>
             <Text style={[styles.circle, { color: accent }]} numberOfLines={1}>
               {circleLabel}
             </Text>
-            <Text style={styles.dot}>·</Text>
-            <Text style={styles.meta}>
+            <Text style={dotStyle}>·</Text>
+            <Text style={metaStyle}>
               {formatCount(w.commentCount)} {w.commentCount === 1 ? 'comment' : 'comments'}
             </Text>
-            <Text style={styles.dot}>·</Text>
-            <Text style={styles.time}>{timeAgo(w.lastInvolvedAt)}</Text>
+            <Text style={dotStyle}>·</Text>
+            <Text style={timeStyle}>{timeAgo(w.lastInvolvedAt)}</Text>
           </View>
         </View>
-        <Ionicons name="chevron-forward" size={17} color={colors.dark.textMuted} />
+        <Ionicons name="chevron-forward" size={17} color={theme.textMuted} />
       </View>
     </TouchableOpacity>
+    </AppThemedCardShell>
   );
 });
 
 const styles = StyleSheet.create({
-  touch: { borderRadius: rhythm.cardRadius },
+  touch: { borderRadius: rhythm.cardRadius, marginBottom: rhythm.cardGap },
+  touchInner: { borderRadius: rhythm.cardRadius },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -126,7 +148,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: rhythm.cardPaddingMedium,
     gap: rhythm.cardPaddingMedium,
     borderWidth: 1,
-    backgroundColor: colors.dark.cardAlt,
     minHeight: rhythm.circleConversationMinHeight,
   },
   leadWrap: {

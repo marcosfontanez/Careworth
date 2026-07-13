@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { prefetchStoreProducts, platformPrefix, type StoreProductPreview } from '@/lib/shop/iap';
-import { APP_STORE_PREFETCH_PRODUCT_IDS } from '@/lib/shop/appStoreProducts';
-import { GOOGLE_PLAY_LAUNCH_PRODUCT_IDS } from '@/lib/shop/googlePlayProducts';
+import { STORE_LAUNCH_PREFETCH_IDS } from '@/lib/shop/storeLaunchProductIds';
 import { storeSkuForShopItem } from '@/lib/shop/storeProductUi';
 import {
   buildStoreKitDiagnosticPayload,
@@ -53,10 +52,7 @@ export function useStoreProductAvailability(
     }
 
     const skus = [
-      ...new Set([
-        ...(Platform.OS === 'android' ? GOOGLE_PLAY_LAUNCH_PRODUCT_IDS : APP_STORE_PREFETCH_PRODUCT_IDS),
-        ...catalogSkus,
-      ]),
+      ...new Set([...STORE_LAUNCH_PREFETCH_IDS, ...catalogSkus]),
     ];
     const key = `${platform}|${skus.join('|')}`;
     if (key === lastKeyRef.current) return;

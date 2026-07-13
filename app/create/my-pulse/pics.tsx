@@ -26,6 +26,7 @@ import { storageService } from '@/lib/storage';
 import { colors, borderRadius, typography, shadows } from '@/theme';
 import { profileUpdateKeys } from '@/lib/queryKeys';
 import { pulseImageListThumbProps } from '@/lib/pulseImage';
+import { ensureImagePickerCameraAccess } from '@/lib/permissions/requestMediaPermission';
 
 const MAX_PICS = 4;
 
@@ -149,11 +150,8 @@ export default function MyPulsePicsScreen() {
       showToast(`Max ${MAX_PICS} photos per update`, 'info');
       return;
     }
-    const { status } = await ImagePicker.requestCameraPermissionsAsync();
-    if (status !== 'granted') {
-      showToast('Camera access needed', 'error');
-      return;
-    }
+    const ok = await ensureImagePickerCameraAccess();
+    if (!ok) return;
     const result = await ImagePicker.launchCameraAsync({
       mediaTypes: ['images'],
       allowsEditing: true,

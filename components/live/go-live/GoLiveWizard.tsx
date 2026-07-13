@@ -33,11 +33,9 @@ import { videoProvider } from '@/services/live/videoProvider';
 import {
   checkLiveBroadcastPermissions,
   missingPermissionLabel,
-  openAppSettings,
-  requestLiveBroadcastPermissions,
   type LiveBroadcastPermissionState,
 } from '@/lib/live/liveBroadcastPermissions';
-import { LiveBroadcastPermissionModal } from '@/components/live/go-live/LiveBroadcastPermissionModal';
+import { ensureLiveBroadcastAccess } from '@/lib/permissions/requestMediaPermission';
 
 const MODES: { id: LiveModeType; title: string; desc: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   {
@@ -122,18 +120,14 @@ export function GoLiveWizard() {
   const cameraRef = useRef<CameraView>(null);
   const [permState, setPermState] = useState<LiveBroadcastPermissionState | null>(null);
   const [permChecking, setPermChecking] = useState(false);
-  const [permModalVisible, setPermModalVisible] = useState(false);
   const [permRequesting, setPermRequesting] = useState(false);
 
   const broadcastReady = permState?.allGranted === true;
 
-  const refreshPermissions = useCallback(async (autoRequest: boolean) => {
+  const refreshPermissions = useCallback(async () => {
     setPermChecking(true);
     try {
-      let state = await checkLiveBroadcastPermissions();
-      if (autoRequest && state.requestable.length > 0) {
-        state = await requestLiveBroadcastPermissions();
-      }
+      const state = await checkLiveBroadcastPermissions();
       setPermState(state);
       return state;
     } finally {
@@ -143,16 +137,14 @@ export function GoLiveWizard() {
 
   useEffect(() => {
     if (step !== 3) return;
-    void refreshPermissions(true);
+    void refreshPermissions();
   }, [step, refreshPermissions]);
 
   useEffect(() => {
     if (step !== 3) return;
     const sub = AppState.addEventListener('change', (next) => {
       if (next === 'active') {
-        void refreshPermissions(false).then((state) => {
-          if (state.allGranted) setPermModalVisible(false);
-        });
+        void refreshPermissions();
       }
     });
     return () => sub.remove();
@@ -161,24 +153,12 @@ export function GoLiveWizard() {
   const handleGrantAccess = useCallback(async () => {
     setPermRequesting(true);
     try {
-      const state = await requestLiveBroadcastPermissions();
+      const state = await ensureLiveBroadcastAccess();
       setPermState(state);
-      if (state.allGranted) {
-        setPermModalVisible(false);
-        return;
-      }
-      if (state.blocked.length > 0) {
-        showToast('Turn on access in Settings, then return to PulseVerse.', 'info');
-      }
     } finally {
       setPermRequesting(false);
     }
-  }, [showToast]);
-
-  const handleOpenSettings = useCallback(async () => {
-    const ok = await openAppSettings();
-    if (!ok) showToast('Could not open Settings.', 'error');
-  }, [showToast]);
+  }, []);
 
   const parsedTags = useMemo(
     () =>
@@ -219,7 +199,7 @@ export function GoLiveWizard() {
 
   const start = async () => {
     if (!broadcastReady) {
-      setPermModalVisible(true);
+      void handleGrantAccess();
       return;
     }
     if (!title.trim()) {
@@ -291,7 +271,7 @@ export function GoLiveWizard() {
 
   const previewPlaceholderMessage = permState
     ? permState.blocked.length > 0
-      ? `Allow ${missingPermissionLabel(permState.missing)} in Settings to preview your stream.`
+      ? `Enable ${missingPermissionLabel(permState.missing)} to preview your stream. Tap Grant Access for options.`
       : `Allow ${missingPermissionLabel(permState.missing)} to preview your camera before going live.`
     : 'Checking camera and microphone access…';
 
@@ -535,13 +515,13 @@ export function GoLiveWizard() {
                   <TouchableOpacity
                     style={styles.previewCta}
                     onPress={() => {
-                      if (permState.blocked.length > 0) void handleOpenSettings();
-                      else setPermModalVisible(true);
+                      void handleGrantAccess();
                     }}
+                    disabled={permRequesting}
                     activeOpacity={0.88}
                   >
                     <Text style={styles.previewCtaTxt}>
-                      {permState.blocked.length > 0 ? 'Open Settings' : 'Grant Access'}
+                      {permRequesting ? 'Requesting…' : 'Grant Access'}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -580,16 +560,6 @@ export function GoLiveWizard() {
           </View>
         ) : null}
       </ScrollView>
-
-      <LiveBroadcastPermissionModal
-        visible={permModalVisible}
-        missing={permState?.missing ?? ['camera', 'microphone']}
-        blocked={permState?.blocked ?? []}
-        requesting={permRequesting}
-        onGrantAccess={handleGrantAccess}
-        onOpenSettings={handleOpenSettings}
-        onCancel={() => setPermModalVisible(false)}
-      />
     </>
   );
 }

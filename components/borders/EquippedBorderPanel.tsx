@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { borderRadius, colors, semantic, shadows } from '@/theme';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { getThemedButtonStyle, getThemedButtonTextColor } from '@/theme/appThemeSemantics';
 import { AvatarDisplay, pulseFrameFromUser } from '@/components/profile/AvatarBuilder';
 import type { PulseAvatarFrame } from '@/types';
 import { borderCatalogLabels } from '@/lib/shop/borderCatalogTaxonomy';
@@ -32,20 +34,51 @@ export function EquippedBorderPanel({
   onBrowseVault,
 }: EquippedBorderPanelProps) {
   const router = useRouter();
+  const { currentTheme: theme } = useAppTheme();
   const hasFrame = !!frame;
   const rarity = hasFrame && frame?.rarityTier ? borderCatalogLabels.rarityTier[frame.rarityTier] : null;
+  const ui = useMemo(
+    () => ({
+      shell: {
+        borderColor: theme.border,
+        backgroundColor: theme.semantics.cardBackground,
+      },
+      kicker: { color: theme.accent },
+      title: { color: theme.text },
+      subtitle: { color: theme.textMuted },
+      rarityChip: {
+        borderColor: `${theme.accent}66`,
+        backgroundColor: theme.selectedBackground,
+      },
+      rarityChipText: { color: theme.text },
+      countChip: {
+        borderColor: `${theme.warning}66`,
+        backgroundColor: `${theme.warning}18`,
+      },
+      countChipText: { color: theme.text },
+      primaryCta: getThemedButtonStyle(theme, 'primary'),
+      primaryCtaText: { color: getThemedButtonTextColor(theme, 'primary') },
+      secondaryCta: {
+        borderColor: `${theme.primary}66`,
+        backgroundColor: theme.selectedBackground,
+      },
+      secondaryCtaText: { color: theme.text },
+      glow: { backgroundColor: `${theme.primary}1F` },
+    }),
+    [theme],
+  );
 
   return (
     <LinearGradient
-      colors={['rgba(22,78,99,0.4)', 'rgba(15,23,42,0.95)']}
+      colors={[`${theme.primary}33`, theme.card, theme.cardAlt]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
-      style={styles.shell}
+      style={[styles.shell, ui.shell]}
     >
-      <View style={styles.glow} pointerEvents="none" />
+      <View style={[styles.glow, ui.glow]} pointerEvents="none" />
       <View style={styles.kickerRow}>
-        <Ionicons name="sparkles" size={12} color={semantic.accentCyan} />
-        <Text style={styles.kicker}>Equipped border</Text>
+        <Ionicons name="sparkles" size={12} color={theme.accent} />
+        <Text style={[styles.kicker, ui.kicker]}>Equipped border</Text>
       </View>
 
       <View style={styles.row}>
@@ -54,30 +87,30 @@ export function EquippedBorderPanel({
             size={84}
             avatarUrl={avatarUrl ?? undefined}
             prioritizeRemoteAvatar
-            ringColor={colors.primary.teal}
+            ringColor={theme.primary}
             pulseFrame={hasFrame ? pulseFrameFromUser(frame) : null}
           />
         </View>
         <View style={styles.copy}>
-          <Text style={styles.title} numberOfLines={2}>
+          <Text style={[styles.title, ui.title]} numberOfLines={2}>
             {hasFrame ? frame.label : 'Classic teal ring'}
           </Text>
-          <Text style={styles.subtitle} numberOfLines={2}>
+          <Text style={[styles.subtitle, ui.subtitle]} numberOfLines={2}>
             {hasFrame
               ? frame.subtitle ?? 'Your equipped border shows everywhere your avatar appears.'
               : 'Default look — pick any unlocked border below to make your avatar pop.'}
           </Text>
           <View style={styles.metaRow}>
             {rarity ? (
-              <View style={styles.rarityChip}>
-                <Ionicons name="diamond-outline" size={11} color="#A5F3FC" style={{ marginRight: 4 }} />
-                <Text style={styles.rarityChipText}>{rarity}</Text>
+              <View style={[styles.rarityChip, ui.rarityChip]}>
+                <Ionicons name="diamond-outline" size={11} color={theme.accent} style={{ marginRight: 4 }} />
+                <Text style={[styles.rarityChipText, ui.rarityChipText]}>{rarity}</Text>
               </View>
             ) : null}
             {typeof ownedCount === 'number' ? (
-              <View style={styles.countChip}>
-                <Ionicons name="albums-outline" size={11} color="#FDE68A" style={{ marginRight: 4 }} />
-                <Text style={styles.countChipText}>
+              <View style={[styles.countChip, ui.countChip]}>
+                <Ionicons name="albums-outline" size={11} color={theme.warning} style={{ marginRight: 4 }} />
+                <Text style={[styles.countChipText, ui.countChipText]}>
                   {ownedCount.toLocaleString()} unlocked
                 </Text>
               </View>
@@ -89,21 +122,21 @@ export function EquippedBorderPanel({
       <View style={styles.ctaRow}>
         {onBrowseVault ? (
           <TouchableOpacity
-            style={styles.primaryCta}
+            style={[styles.primaryCta, ui.primaryCta]}
             onPress={onBrowseVault}
             activeOpacity={0.88}
           >
-            <Ionicons name="swap-horizontal" size={15} color="#021627" style={{ marginRight: 6 }} />
-            <Text style={styles.primaryCtaText}>{BORDER_CTA.changeBorder}</Text>
+            <Ionicons name="swap-horizontal" size={15} color={getThemedButtonTextColor(theme, 'primary')} style={{ marginRight: 6 }} />
+            <Text style={[styles.primaryCtaText, ui.primaryCtaText]}>{BORDER_CTA.changeBorder}</Text>
           </TouchableOpacity>
         ) : null}
         <TouchableOpacity
-          style={styles.secondaryCta}
+          style={[styles.secondaryCta, ui.secondaryCta]}
           onPress={() => router.push({ pathname: '/pulse-shop', params: { tab: 'borders' } } as never)}
           activeOpacity={0.88}
         >
-          <Ionicons name="storefront-outline" size={14} color="#A5F3FC" style={{ marginRight: 6 }} />
-          <Text style={styles.secondaryCtaText}>{BORDER_CTA.viewShop}</Text>
+          <Ionicons name="storefront-outline" size={14} color={theme.accent} style={{ marginRight: 6 }} />
+          <Text style={[styles.secondaryCtaText, ui.secondaryCtaText]}>{BORDER_CTA.viewShop}</Text>
         </TouchableOpacity>
       </View>
     </LinearGradient>

@@ -28,7 +28,10 @@ import { navigateToCircleRoom, navigateToCircleThread } from '@/lib/communityCac
 import { liveNotificationStreamId } from '@/lib/liveNotificationRouting';
 import { liveStreamHref } from '@/lib/navigation/liveRoutes';
 import { getNotificationSectionListWindow } from '@/lib/feedVideoListWindow';
-import { colors, typography, spacing } from '@/theme';
+import { colors, typography, spacing, borderRadius } from '@/theme';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { usesSemanticThemeRecipes } from '@/theme/appThemeSemantics';
+import { PVPageBackground } from '@/components/pv/PVPageBackground';
 import type { NotificationItem } from '@/types';
 
 const NOTIFICATION_SECTION_WINDOW = getNotificationSectionListWindow();
@@ -283,12 +286,16 @@ export default function NotificationsScreen() {
 
   const badgeLabel = unreadCount > 99 ? '99+' : String(unreadCount);
   const msgBadgeLabel = messageUnreadTotal > 99 ? '99+' : String(messageUnreadTotal);
+  const { currentTheme: theme } = useAppTheme();
+  const recipeThemed = usesSemanticThemeRecipes(theme.key);
 
   return (
-    <View style={styles.container}>
+    <PVPageBackground themed style={{ flex: 1 }}>
+    <View style={[styles.container, recipeThemed ? { backgroundColor: 'transparent' } : null]}>
       <StackScreenHeader
         insetTop={insets.top}
         title="Notifications"
+        themed
         onPressLeft={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/feed'))}
         titleAccessory={
           filter === 'Messenger' ? (
@@ -306,14 +313,14 @@ export default function NotificationsScreen() {
         right={
           filter === 'Messenger' ? undefined : unreadCount > 0 ? (
             <TouchableOpacity onPress={handleMarkAllRead} activeOpacity={0.7} hitSlop={12}>
-              <Text style={styles.markAllText}>Mark all read</Text>
+              <Text style={[styles.markAllText, recipeThemed ? { color: theme.primary } : null]}>Mark all read</Text>
             </TouchableOpacity>
           ) : undefined
         }
       />
 
-      <View style={styles.filterWrap}>
-        <FilterChips options={FILTERS} selected={filter} onSelect={setFilter} />
+      <View style={[styles.filterWrap, recipeThemed ? { borderBottomColor: theme.semantics.sectionDivider } : { borderBottomColor: colors.dark.border }]}>
+        <FilterChips options={FILTERS} selected={filter} onSelect={setFilter} themed />
       </View>
 
       {filter === 'Messenger' ? (
@@ -347,14 +354,15 @@ export default function NotificationsScreen() {
           updateCellsBatchingPeriod={50}
           removeClippedSubviews={false}
           renderSectionHeader={({ section: { title } }) => (
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>{title}</Text>
+            <View style={[styles.sectionHeader, recipeThemed ? { backgroundColor: 'transparent' } : null]}>
+              <Text style={[styles.sectionTitle, recipeThemed ? { color: theme.textMuted } : null]}>{title}</Text>
               {title === 'New' && <View style={styles.newDot} />}
             </View>
           )}
           renderItem={({ item }) => (
             <NotificationRow
               notification={item}
+              themed
               onPress={() => handleNotificationPress(item)}
               onAvatarPress={
                 notificationActorHasProfile(item)
@@ -385,6 +393,7 @@ export default function NotificationsScreen() {
         />
       )}
     </View>
+    </PVPageBackground>
   );
 }
 
@@ -404,7 +413,6 @@ const styles = StyleSheet.create({
   filterWrap: {
     paddingVertical: spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.dark.border,
   },
   messengerPane: { flex: 1 },
   list: { paddingBottom: 100 },

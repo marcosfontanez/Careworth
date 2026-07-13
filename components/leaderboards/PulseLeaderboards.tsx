@@ -31,7 +31,7 @@ import {
   prizeFrameTierForMonthlyRank,
 } from '@/components/profile/PodiumRasterRingStack';
 import { CreatorHubGlassBackdrop } from '@/components/pv/CreatorHubGlassBackdrop';
-import { isSummerSolstice2026PulseCollectionActive } from '@/lib/pulseRingRasterAssets';
+import { activeMonthlyLeaderboardRasterCollection, isSummerSolstice2026PulseCollectionActive } from '@/lib/pulseRingRasterAssets';
 
 type Tab = 'current' | 'lifetime';
 
@@ -90,7 +90,7 @@ function podiumVisual(rank: number, soloWinner: boolean): {
     case 2:
       return { podiumHeight: 42, avatarSize: 50, medal: MEDALS.silver, showCrown: false };
     case 3:
-      return { podiumHeight: 34, avatarSize: 46, medal: MEDALS.bronze, showCrown: false };
+      return { podiumHeight: 34, avatarSize: 46, medal: MEDALS.silver, showCrown: false };
     case 4:
       return { podiumHeight: 28, avatarSize: 42, medal: MEDALS.bronze, showCrown: false };
     case 5:
@@ -219,6 +219,7 @@ function MonthlyBorderPrizePreview() {
     year: 'numeric',
   });
   const solstice = isSummerSolstice2026PulseCollectionActive(now);
+  const julyIndependence = activeMonthlyLeaderboardRasterCollection(now) === 'july-independence';
 
   return (
     <View style={styles.prizePreviewSection}>
@@ -234,11 +235,19 @@ function MonthlyBorderPrizePreview() {
         <View style={styles.prizePreviewTitleRow}>
           <Ionicons name="sparkles" size={iconSize.sm} color={semantic.warning} />
           <Text style={styles.prizePreviewKicker}>
-            {solstice ? 'Summer Solstice Collection' : 'Monthly prize drop'}
+            {solstice
+              ? 'Summer Solstice Collection'
+              : julyIndependence
+                ? 'Independence Day Collection'
+                : 'Monthly prize drop'}
           </Text>
         </View>
         <Text style={styles.prizePreviewHeadline}>
-          {solstice ? 'June prizes — Summer Solstice borders' : 'This month’s exclusive borders'}
+          {solstice
+            ? 'June prizes — Summer Solstice borders'
+            : julyIndependence
+              ? 'July prizes — Independence Day borders'
+              : 'This month’s exclusive borders'}
         </Text>
         <Text style={styles.prizePreviewBody}>
           {solstice ? (
@@ -246,6 +255,15 @@ function MonthlyBorderPrizePreview() {
               In <Text style={styles.prizePreviewBold}>June 2026</Text>, the global leaderboard awards the{' '}
               <Text style={styles.prizePreviewBold}>Summer Solstice Collection</Text>
               : <Text style={styles.prizePreviewBold}>1st</Text> earns the gold solstice frame,{' '}
+              <Text style={styles.prizePreviewBold}>2nd & 3rd</Text> share silver,{' '}
+              <Text style={styles.prizePreviewBold}>4th & 5th</Text> share bronze—the same art below on winners’ profiles. Equip
+              earned frames in <Text style={styles.prizePreviewBold}>Customize My Pulse</Text>.
+            </>
+          ) : julyIndependence ? (
+            <>
+              In <Text style={styles.prizePreviewBold}>July 2026</Text>, the global leaderboard awards the{' '}
+              <Text style={styles.prizePreviewBold}>Independence Day Collection</Text>
+              : <Text style={styles.prizePreviewBold}>1st</Text> earns the gold patriotic frame,{' '}
               <Text style={styles.prizePreviewBold}>2nd & 3rd</Text> share silver,{' '}
               <Text style={styles.prizePreviewBold}>4th & 5th</Text> share bronze—the same art below on winners’ profiles. Equip
               earned frames in <Text style={styles.prizePreviewBold}>Customize My Pulse</Text>.
@@ -265,7 +283,9 @@ function MonthlyBorderPrizePreview() {
         <Text style={styles.prizeSampleRowLabel}>
           {solstice
             ? `Summer Solstice Collection · ${monthHeading} · 1st · 2nd–3rd · 4th–5th`
-            : `${monthHeading} · 1st · 2nd–3rd · 4th–5th`}
+            : julyIndependence
+              ? `Independence Day Collection · ${monthHeading} · 1st · 2nd–3rd · 4th–5th`
+              : `${monthHeading} · 1st · 2nd–3rd · 4th–5th`}
         </Text>
         <View style={styles.prizeSampleRow}>
           {MONTHLY_PRIZE_STRIPS.map((spec) => (
@@ -273,7 +293,9 @@ function MonthlyBorderPrizePreview() {
           ))}
         </View>
         <Text style={styles.prizePreviewMicro}>
-          Gold adds celebration fireworks on your profile; the silhouettes here are placeholders for your photo in the frame.
+          {julyIndependence
+            ? 'The gold frame includes built-in celebration sparkles; silhouettes here stand in for your photo.'
+            : 'Gold adds celebration fireworks on your profile; the silhouettes here are placeholders for your photo in the frame.'}
         </Text>
       </View>
     </View>
@@ -287,7 +309,7 @@ function MonthlyPrizeStrip({ spec }: { spec: (typeof MONTHLY_PRIZE_STRIPS)[numbe
         <PodiumRasterRingStack
           photoDiameter={spec.photoD}
           prizeTier={spec.tier}
-          showFireworks={spec.fireworks}
+          motionIntensity="full"
         />
       </View>
       <Text style={styles.neonSampleTier}>{spec.label}</Text>
@@ -461,7 +483,7 @@ function PodiumStand({
             photoDiameter={avatarSize}
             prizeTier={ringTier}
             avatarUrl={avatarUrl}
-            showFireworks={rank === 1}
+            motionIntensity={rank <= 3 ? 'full' : 'lite'}
           />
         </Pressable>
         <Pressable onPress={go} hitSlop={{ top: 2, bottom: 2, left: 6, right: 6 }}>
@@ -635,12 +657,18 @@ const styles = StyleSheet.create({
   tabSubActive: { color: semantic.textSecondary },
   loadingWrap: { paddingVertical: 32, alignItems: 'center', gap: 10 },
   loadingText: { fontSize: 12, color: semantic.textMuted },
-  podiumSection: { gap: 18, marginTop: 4 },
-  podiumRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 4 },
-  standCol: { flex: 1, alignItems: 'center', minWidth: 0, maxWidth: 100 },
-  standTop: { alignItems: 'center', width: '100%', marginBottom: 6, gap: 2 },
+  podiumSection: { gap: 18, marginTop: 4, overflow: 'visible' },
+  podiumRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 4,
+    overflow: 'visible',
+  },
+  standCol: { flex: 1, alignItems: 'center', minWidth: 0, maxWidth: 120 },
+  standTop: { alignItems: 'center', width: '100%', marginBottom: 6, gap: 2, overflow: 'visible' },
   crownWrap: { marginBottom: 2 },
-  avatarPress: { marginTop: 2 },
+  avatarPress: { marginTop: 2, overflow: 'visible' },
   standName: {
     fontSize: 12.5,
     fontWeight: '800',

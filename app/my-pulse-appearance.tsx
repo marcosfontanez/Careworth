@@ -34,7 +34,18 @@ import {
   type CustomizeMoreTabsHandle,
 } from '@/components/mypage/CustomizeMoreTabs';
 import { CustomizeRowsCard } from '@/components/mypage/CustomizeRowsCard';
+import { AppThemePickerSection } from '@/components/mypage/AppThemePickerSection';
+import { staffPreviewAffectsBanner } from '@/lib/customization/staffPreviewTypes';
+import { isThemePackProfileBannerKey, PROFILE_BANNER_THEME_GRADIENT_KEY } from '@/lib/customization/profileBanners';
+import { useOwnerEquippedBannerKey } from '@/hooks/useOwnerEquippedBannerKey';
+import type { ThemePackBannerKey } from '@/theme/themePacks';
+import { useThemePackEntitlements } from '@/hooks/useThemePackEntitlements';
+import { useEnsureThemePackAssets } from '@/hooks/useEnsureThemePackAssets';
 import { CustomizeTextEditorSheet } from '@/components/mypage/CustomizeTextEditorSheet';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import type { AppTheme } from '@/theme/appThemes';
+import { AppThemedPill } from '@/components/theme/AppThemedPill';
+import { resolveProfileAvatarFrame } from '@/lib/customization/premiumPackBorders';
 import { PulseStatusEditorSheet } from '@/components/mypage/PulseStatusEditorSheet';
 import { resolveMyPulseIntroLine } from '@/lib/pulseStatusDisplay';
 import { EquippedBorderPanel } from '@/components/borders/EquippedBorderPanel';
@@ -101,6 +112,7 @@ export default function MyPageAppearanceScreen() {
   const insets = useSafeAreaInsets();
   const { user, profile, refreshProfile, applyProfilePatch } = useAuth();
   const { accentColor } = useProfileCustomization();
+  const { currentTheme: theme, staffPreview, clearStaffPreview } = useAppTheme();
   const moreRef = useRef<CustomizeMoreTabsHandle>(null);
   const lookScrollRef = useRef<ScrollView>(null);
   const didScrollToBorders = useRef(false);
@@ -120,6 +132,8 @@ export default function MyPageAppearanceScreen() {
   }, [focusBorders]);
 
   const uid = user?.id ?? '';
+  const { ownedPackKeys } = useThemePackEntitlements();
+  useEnsureThemePackAssets(uid, ownedPackKeys);
 
   /**
    * Source-of-truth state for every editable field. Populated from the
@@ -140,6 +154,7 @@ export default function MyPageAppearanceScreen() {
   const [identityTagsInput, setIdentityTagsInput] = useState('');
   const [hidePulseMusicPlayerOnMyPage, setHidePulseMusicPlayerOnMyPage] = useState(false);
   const [pulseBoardEnabled, setPulseBoardEnabled] = useState(true);
+  const [weeklyPulseverseBoardEnabled, setWeeklyPulseverseBoardEnabled] = useState(true);
   const [pickerOpen, setPickerOpen] = useState(false);
 
   /** Per-field editor sheets for the text rows. */
@@ -157,6 +172,7 @@ export default function MyPageAppearanceScreen() {
   /** Light debounce for visibility switches so a quick toggle doesn't double-fire. */
   const hideMusicPlayerPendingRef = useRef<NodeJS.Timeout | null>(null);
   const pulseBoardPendingRef = useRef<NodeJS.Timeout | null>(null);
+  const weeklyBoardPendingRef = useRef<NodeJS.Timeout | null>(null);
 
   const getSongFields = useCallback(
     () => ({
@@ -179,6 +195,7 @@ export default function MyPageAppearanceScreen() {
     setIdentityTagsInput((profile.identityTags ?? []).join(', '));
     setHidePulseMusicPlayerOnMyPage(Boolean(profile.hidePulseMusicPlayerOnMyPage));
     setPulseBoardEnabled(profile.pulseBoardEnabled !== false);
+    setWeeklyPulseverseBoardEnabled(profile.weeklyPulseverseBoardEnabled !== false);
   }, [profile]);
 
   const onAvatarCropComplete = useCallback(
@@ -280,6 +297,26 @@ export default function MyPageAppearanceScreen() {
     [uid, refreshProfile, applyProfilePatch],
   );
 
+  const onToggleWeeklyPulseverseBoard = useCallback(
+    (next: boolean) => {
+      if (!uid) return;
+      setWeeklyPulseverseBoardEnabled(next);
+      applyProfilePatch({ weeklyPulseverseBoardEnabled: next });
+      if (weeklyBoardPendingRef.current) clearTimeout(weeklyBoardPendingRef.current);
+      weeklyBoardPendingRef.current = setTimeout(async () => {
+        try {
+          await profilesService.update(uid, { weekly_pulseverse_board_enabled: next });
+          await refreshProfile();
+        } catch (e: unknown) {
+          Alert.alert('Could not save preference', supabaseMessage(e));
+          setWeeklyPulseverseBoardEnabled(!next);
+          applyProfilePatch({ weeklyPulseverseBoardEnabled: !next });
+        }
+      }, 220);
+    },
+    [uid, refreshProfile, applyProfilePatch],
+  );
+
   if (!uid || !profile) {
     return (
       <View style={[styles.container, styles.centered]}>
@@ -296,6 +333,7 @@ export default function MyPageAppearanceScreen() {
 
   const pickBanner = async () => {
     try {
+      void clearStaffPreview();
       setUploading('banner');
       const asset = await pickBannerImageFromGallery();
       if (!asset) return;
@@ -315,7 +353,8 @@ export default function MyPageAppearanceScreen() {
       setBannerPreview(url);
 
       try {
-        await profilesService.update(uid, { banner_url: url });
+        await profilesService.update(uid, { banner_url: url, selected_banner_key: null });
+        applyProfilePatch({ bannerUrl: url, selectedBannerKey: null });
         await refreshProfile();
       } catch (e: unknown) {
         Alert.alert(
@@ -327,6 +366,24 @@ export default function MyPageAppearanceScreen() {
       setUploading(null);
     }
   };
+
+  const displayPulseFrame = pulseFrameFromUser(
+    resolveProfileAvatarFrame({
+      equippedFrame: profile.pulseAvatarFrame ?? null,
+      staffPreview,
+      isOwner: true,
+    }),
+  );
+  const equippedBannerKey = useOwnerEquippedBannerKey(true, profile.selectedBannerKey);
+  const activePackBannerKey: ThemePackBannerKey | null = (() => {
+    if (staffPreviewAffectsBanner(staffPreview) && staffPreview?.bannerKey) {
+      return staffPreview.bannerKey;
+    }
+    const key = equippedBannerKey;
+    if (key && isThemePackProfileBannerKey(key)) return key;
+    return null;
+  })();
+  const themeGradientBannerActive = equippedBannerKey === PROFILE_BANNER_THEME_GRADIENT_KEY;
 
   const pickAvatar = async () => {
     try {
@@ -378,20 +435,20 @@ export default function MyPageAppearanceScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: theme.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity onPress={() => router.back()} hitSlop={12}>
-          <Ionicons name="chevron-back" size={26} color={colors.dark.text} />
+          <Ionicons name="chevron-back" size={26} color={theme.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Customize My Pulse</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>Customize My Pulse</Text>
         {showSaveAction ? (
           <TouchableOpacity onPress={handleHeaderSave} disabled={moreSaving} hitSlop={8}>
             {moreSaving ? (
-              <ActivityIndicator color={colors.primary.teal} />
+              <ActivityIndicator color={theme.primary} />
             ) : (
-              <Text style={styles.saveTxt}>Save</Text>
+              <Text style={[styles.saveTxt, { color: theme.primary }]}>Save</Text>
             )}
           </TouchableOpacity>
         ) : (
@@ -404,8 +461,9 @@ export default function MyPageAppearanceScreen() {
           label="Profile"
           active={mainTab === 'profile'}
           onPress={() => setMainTab('profile')}
+          theme={theme}
         />
-        <TabPill label="Look" active={mainTab === 'look'} onPress={() => setMainTab('look')} />
+        <TabPill label="Look" active={mainTab === 'look'} onPress={() => setMainTab('look')} theme={theme} />
       </View>
 
       <ScrollView
@@ -440,17 +498,15 @@ export default function MyPageAppearanceScreen() {
                 avatarUrl={avatarPreview ?? profile.avatarUrl ?? undefined}
                 prioritizeRemoteAvatar
                 ringColor={colors.primary.teal}
-                pulseFrame={
-                  profile.pulseAvatarFrame ? pulseFrameFromUser(profile.pulseAvatarFrame) : null
-                }
+                pulseFrame={displayPulseFrame}
               />
               <View style={styles.identityCopy}>
-                <Text style={styles.identityName} numberOfLines={1}>
+                <Text style={[styles.identityName, { color: theme.text }]} numberOfLines={1}>
                   {profile.displayName?.trim() || 'Your name'}
                 </Text>
                 <View style={styles.identityLevelRow}>
-                  <Ionicons name="sparkles" size={12} color="#67E8F9" />
-                  <Text style={styles.identityLevel} numberOfLines={1}>
+                  <Ionicons name="sparkles" size={12} color={theme.accent} />
+                  <Text style={[styles.identityLevel, { color: theme.textMuted }]} numberOfLines={1}>
                     {tierMeta(profile.pulseTier).label}
                   </Text>
                 </View>
@@ -469,9 +525,13 @@ export default function MyPageAppearanceScreen() {
               songArtworkUrl={songArtworkUrl}
               hidePulseMusicPlayerOnMyPage={hidePulseMusicPlayerOnMyPage}
               pulseBoardEnabled={pulseBoardEnabled}
+              weeklyPulseverseBoardEnabled={weeklyPulseverseBoardEnabled}
               uploadingBanner={uploading === 'banner'}
               uploadingAvatar={uploading === 'avatar'}
-              onChangeBanner={pickBanner}
+              activePackBannerKey={activePackBannerKey}
+              themeGradientBannerActive={themeGradientBannerActive}
+              onPickBanner={() => void pickBanner()}
+              onBannerSelectionChanged={() => void refreshProfile()}
               onChangePhoto={pickAvatar}
               onEditNeonTags={() => setTagsSheetOpen(true)}
               onEditPageIntro={() => setIntroSheetOpen(true)}
@@ -479,6 +539,14 @@ export default function MyPageAppearanceScreen() {
               onClearVibe={clearSong}
               onToggleHidePulseMusicPlayer={onToggleHidePulseMusicPlayer}
               onTogglePulseBoardEnabled={onTogglePulseBoardEnabled}
+              onToggleWeeklyPulseverseBoard={onToggleWeeklyPulseverseBoard}
+            />
+
+            <AppThemePickerSection
+              surfaceColor={theme.card}
+              borderColor={theme.border}
+              textColor={theme.text}
+              textMutedColor={theme.textMuted}
             />
 
             <View
@@ -570,33 +638,24 @@ function TabPill({
   label,
   active,
   onPress,
+  theme,
 }: {
   label: string;
   active: boolean;
   onPress: () => void;
+  theme: AppTheme;
 }) {
-  if (active) {
-    return (
-      <LinearGradient
-        colors={['rgba(34,211,238,0.55)', 'rgba(34,211,238,0.18)']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={[styles.tabPill, styles.tabPillOn]}
-      >
-        <TouchableOpacity style={styles.tabPillInner} onPress={onPress} activeOpacity={0.85}>
-          <Text style={styles.tabPillTextOn}>{label}</Text>
-        </TouchableOpacity>
-      </LinearGradient>
-    );
-  }
   return (
-    <TouchableOpacity
-      style={[styles.tabPill, styles.tabPillIdle]}
-      onPress={onPress}
-      activeOpacity={0.85}
-    >
-      <Text style={styles.tabPillText}>{label}</Text>
-    </TouchableOpacity>
+    <View style={styles.tabPill}>
+      <AppThemedPill
+        theme={theme}
+        label={label}
+        selected={active}
+        onPress={onPress}
+        style={active ? styles.tabPillOn : styles.tabPillIdle}
+        textStyle={active ? styles.tabPillTextOn : styles.tabPillText}
+      />
+    </View>
   );
 }
 
@@ -619,6 +678,20 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingVertical: 6,
     paddingBottom: 14,
+  },
+  groupLabel: {
+    fontSize: 13,
+    fontWeight: '800',
+    letterSpacing: 0.3,
+    textTransform: 'uppercase',
+    marginBottom: 4,
+    paddingHorizontal: 4,
+  },
+  groupHint: {
+    fontSize: 12,
+    lineHeight: 17,
+    marginBottom: 10,
+    paddingHorizontal: 4,
   },
   tabPill: {
     flex: 1,

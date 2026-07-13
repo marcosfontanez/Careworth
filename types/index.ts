@@ -1,6 +1,7 @@
 import type { BorderRarityTier } from '@/lib/shop/borderCatalogTaxonomy';
 import type { VideoLookId } from '@/lib/videoFilters';
 import type { CircleIdentityMetadata } from '@/lib/circleIdentity';
+import type { PostSoundMetadata } from '@/lib/postSound/types';
 
 export type Role =
   | ''
@@ -378,6 +379,8 @@ export interface ProfileUpdateComment {
 }
 
 /** Visitor shoutout on a Pulse Board (migration 259). */
+export type ProfileBoardEntryType = 'user' | 'system_weekly';
+
 export type ProfileBoardShoutoutStatus =
   | 'active'
   | 'hidden'
@@ -388,9 +391,14 @@ export type ProfileBoardShoutoutStatus =
 export interface ProfileBoardShoutout {
   id: string;
   profileOwnerId: string;
-  authorId: string;
+  authorId: string | null;
   body: string;
   status: ProfileBoardShoutoutStatus;
+  entryType?: ProfileBoardEntryType;
+  source?: string | null;
+  templateId?: string | null;
+  campaignKey?: string | null;
+  weekStartDate?: string | null;
   pinnedAt?: string | null;
   archivedAt?: string | null;
   createdAt: string;
@@ -471,6 +479,14 @@ export interface UserProfile {
   pulseStatusUpdatedAt?: string | null;
   /** Pulse Board visitor shoutout wall — default on (migration 259). */
   pulseBoardEnabled?: boolean;
+  /** When false, skip weekly official PulseVerse board messages (migration 310). */
+  weeklyPulseverseBoardEnabled?: boolean;
+  /** Scoped app theme — My Pulse, Live, Circles (migration 314). Premium keys when pack owned. */
+  appThemeKey?: import('@/theme/appThemes').AppThemeKey;
+  /** Public My Pulse theme — how visitors see this profile (migration 316). */
+  profileThemeKey?: import('@/theme/appThemes').AppThemeKey;
+  /** Active premium catalog banner key (migration 317). Null = custom upload or theme gradient. */
+  selectedBannerKey?: import('@/lib/customization/profileBanners').ProfileBannerKey | null;
   pulseBoardPostingMode?: string;
   /** Equipped exclusive border from monthly leaderboard prizes; omit/undefined = classic teal */
   selectedPulseAvatarFrameId?: string | null;
@@ -531,6 +547,12 @@ export interface Post {
   stitchSourcePostId?: string;
   /** Source post media URL used to play attributed audio over a muted video track */
   soundSourceMediaUrl?: string;
+  /** Phase 1 photo/carousel soundtrack source (migration 306). */
+  postSoundSource?: 'pulseverse_sound' | 'uploaded_sound';
+  postSoundId?: string;
+  postSoundMetadata?: PostSoundMetadata;
+  postSoundStartMs?: number;
+  postSoundDurationMs?: number;
   /** Side-by-side / layout duet: points at original clip */
   duetParentId?: string;
   /** Parent reference chrome in feed when dueting — strip vs PiP (migration 161). */

@@ -1,6 +1,24 @@
 import { supabase } from '@/lib/supabase';
 
 export const savedSoundsService = {
+  /** Recent saved source post ids (newest first) for sound pickers. */
+  async listSourcePostIds(userId: string, limit = 20): Promise<string[]> {
+    const { data, error } = await supabase
+      .from('saved_sounds')
+      .select('source_post_id')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(Math.min(Math.max(limit, 1), 50));
+
+    if (error) {
+      if (__DEV__) console.warn('[savedSounds.listSourcePostIds]', error.message);
+      return [];
+    }
+    return (data ?? [])
+      .map((r) => String(r.source_post_id ?? '').trim())
+      .filter(Boolean);
+  },
+
   async isSaved(userId: string, sourcePostId: string): Promise<boolean> {
     const { data, error } = await supabase
       .from('saved_sounds')

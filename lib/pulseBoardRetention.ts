@@ -66,6 +66,7 @@ export function buildPulseBoardFloatingPool(
 
   for (const shoutout of unpinned) {
     if (!isPulseBoardPubliclyVisible(shoutout)) continue;
+    if (shoutout.entryType === 'system_weekly' || shoutout.source === 'pulseverse') continue;
     if (pool.length >= PULSE_BOARD_FLOATING_POOL_MAX) break;
 
     const authorKey = shoutout.authorId?.trim() || shoutout.id;

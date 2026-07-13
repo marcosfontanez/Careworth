@@ -5,6 +5,10 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, supabase } from '@/lib/supabase';
 import { escapePostgrestIlike } from '@/lib/searchQuery';
 import { mapPulseAvatarFrameEmbed } from '@/lib/pulseAvatarFrameMap';
 import type { PulseAvatarFrame, UserProfile, CreatorAudienceTag } from '@/types';
+import { resolveAppThemeKey, resolvePersistedThemeKey } from '@/theme/appThemes';
+import type { AppThemeKey } from '@/theme/appThemes';
+import type { ProfileBannerKey } from '@/lib/customization/profileBanners';
+import { platformRateLimitUserMessage } from '@/lib/platformRateLimit';
 /**
  * Explicit profile column list. We select columns by name (never `*`) so that
  * `role_admin` is NEVER returned to normal authenticated/anon profile reads —
@@ -12,11 +16,20 @@ import type { PulseAvatarFrame, UserProfile, CreatorAudienceTag } from '@/types'
  * push_token / push_token_updated_at were removed in migration 243.
  * Keep this in sync with public.profiles.
  */
-export const PROFILE_COLUMNS =
-  'audience_role, avatar_url, banner_url, bio, brand_kit, city, created_at, creator_audience_tags, default_allow_clip_downloads, default_allow_remix, default_allow_viewer_clips, display_name, first_name, follower_count, following_count, hide_pulse_music_player_on_my_page, id, identity_tags, is_creator, is_verified, last_name, like_count, medical_safety_acknowledged_at, onboarding_completed_at, post_count, preferred_locale, privacy_mode, product_digest_email, profile_song_artist, profile_song_artwork_url, profile_song_title, profile_song_url, pulse_board_enabled, pulse_board_posting_mode, pulse_score_current, pulse_status_emoji, pulse_status_text, pulse_status_updated_at, pulse_tier, role, selected_pulse_avatar_frame_id, shift_preference, specialty, state, terms_and_privacy_accepted_at, total_shares, updated_at, username, years_experience';
+/** Shared profile columns after theme keys — keep in sync with public.profiles. */
+const PROFILE_COLUMNS_CORE =
+  'audience_role, avatar_url, banner_url, bio, brand_kit, city, created_at, creator_audience_tags, default_allow_clip_downloads, default_allow_remix, default_allow_viewer_clips, display_name, first_name, follower_count, following_count, hide_pulse_music_player_on_my_page, id, identity_tags, is_creator, is_verified, last_name, like_count, medical_safety_acknowledged_at, onboarding_completed_at, post_count, preferred_locale, privacy_mode, product_digest_email, profile_song_artist, profile_song_artwork_url, profile_song_title, profile_song_url, pulse_board_enabled, pulse_board_posting_mode, pulse_score_current, pulse_status_emoji, pulse_status_text, pulse_status_updated_at, pulse_tier, role, selected_banner_key, selected_pulse_avatar_frame_id, shift_preference, specialty, state, terms_and_privacy_accepted_at, total_shares, updated_at, username, weekly_pulseverse_board_enabled, years_experience';
+
+/** Pre-migration 316 fallback — omits profile_theme_key when column is not deployed yet. */
+export const PROFILE_COLUMNS_LEGACY = `app_theme_key, ${PROFILE_COLUMNS_CORE}`;
+
+export const PROFILE_COLUMNS = `app_theme_key, profile_theme_key, ${PROFILE_COLUMNS_CORE}`;
 
 export const PROFILE_SELECT_WITH_AVATAR_FRAME =
   `${PROFILE_COLUMNS}, pulse_avatar_frame:pulse_avatar_frames!profiles_selected_pulse_avatar_frame_id_fkey(id, slug, label, subtitle, prize_tier, rarity_tier, acquisition_tag, month_start, ring_color, glow_color, ring_caption)`;
+
+const PROFILE_SELECT_WITH_AVATAR_FRAME_LEGACY =
+  `${PROFILE_COLUMNS_LEGACY}, pulse_avatar_frame:pulse_avatar_frames!profiles_selected_pulse_avatar_frame_id_fkey(id, slug, label, subtitle, prize_tier, rarity_tier, acquisition_tag, month_start, ring_color, glow_color, ring_caption)`;
 
 /** Public catalog columns for a single equipped-frame lookup (no admin fields). */
 export const PULSE_FRAME_PUBLIC_COLUMNS =
@@ -47,6 +60,23 @@ export function withProfileTimeout<T>(builder: PromiseLike<T>): Promise<T> {
       },
     );
   });
+}
+
+function resolveAppThemeKeyFromRow(raw: unknown): UserProfile['appThemeKey'] {
+  return resolveAppThemeKey(typeof raw === 'string' ? raw : null);
+}
+
+function resolveProfileThemeKeyFromRow(raw: unknown): UserProfile['profileThemeKey'] {
+  return resolvePersistedThemeKey(typeof raw === 'string' ? raw : null);
+}
+
+function resolveSelectedBannerKeyFromRow(raw: unknown): ProfileBannerKey | null | undefined {
+  if (raw === undefined) return undefined;
+  const trimmed = typeof raw === 'string' ? raw.trim() : '';
+  if (!trimmed) return null;
+  if (trimmed === 'retro_80s_banner' || trimmed === 'theme_gradient') return trimmed;
+  if (trimmed === 'healthcare_horror_stories_banner') return trimmed;
+  return null;
 }
 
 function rowToProfile(row: any): UserProfile {
@@ -109,6 +139,13 @@ function rowToProfile(row: any): UserProfile {
     pulseStatusUpdatedAt:
       row.pulse_status_updated_at != null ? String(row.pulse_status_updated_at) : null,
     pulseBoardEnabled: row.pulse_board_enabled !== false,
+    weeklyPulseverseBoardEnabled: row.weekly_pulseverse_board_enabled !== false,
+    appThemeKey: resolvePersistedThemeKey(row.app_theme_key) as UserProfile['appThemeKey'],
+    profileThemeKey:
+      row.profile_theme_key !== undefined
+        ? (resolveProfileThemeKeyFromRow(row.profile_theme_key) as UserProfile['profileThemeKey'])
+        : undefined,
+    selectedBannerKey: resolveSelectedBannerKeyFromRow(row.selected_banner_key),
     pulseBoardPostingMode:
       typeof row.pulse_board_posting_mode === 'string'
         ? row.pulse_board_posting_mode
@@ -219,25 +256,41 @@ export async function getByIdWithAccessToken(
     `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/profiles` +
     `?id=eq.${encodeURIComponent(id)}&select=${select}`;
 
-  const fetchRow = fetch(url, {
-    method: 'GET',
-    headers: {
-      apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/vnd.pgrst.object+json',
-    },
-  }).then(async (res) => {
-    if (!res.ok) {
-      if (__DEV__) {
-        console.warn('[profiles] bootstrap row fetch failed', res.status, await res.text().catch(() => ''));
+  const fetchRowWithSelect = (selectEncoded: string) =>
+    fetch(
+      `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/profiles` +
+        `?id=eq.${encodeURIComponent(id)}&select=${selectEncoded}`,
+      {
+        method: 'GET',
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/vnd.pgrst.object+json',
+        },
+      },
+    ).then(async (res) => {
+      if (!res.ok) {
+        if (__DEV__) {
+          console.warn(
+            '[profiles] bootstrap row fetch failed',
+            res.status,
+            await res.text().catch(() => ''),
+          );
+        }
+        return null;
       }
-      return null;
-    }
-    return rowToProfile(await res.json());
-  });
+      return rowToProfile(await res.json());
+    });
+
+  const fetchRow = fetchRowWithSelect(select);
 
   try {
-    const profile = await withProfileTimeout(fetchRow);
+    let profile = await withProfileTimeout(fetchRow);
+    if (!profile) {
+      profile = await withProfileTimeout(
+        fetchRowWithSelect(encodeURIComponent(PROFILE_COLUMNS_LEGACY)),
+      );
+    }
     if (!profile) return null;
     return enrichProfileEquippedFrame(profile, token);
   } catch {
@@ -269,8 +322,8 @@ export const profilesService = {
 
     const preferPlainFirst = Platform.OS !== 'web';
     const tryOrder = preferPlainFirst
-      ? [PROFILE_COLUMNS, PROFILE_SELECT_WITH_AVATAR_FRAME]
-      : [PROFILE_SELECT_WITH_AVATAR_FRAME, PROFILE_COLUMNS];
+      ? [PROFILE_COLUMNS, PROFILE_SELECT_WITH_AVATAR_FRAME, PROFILE_COLUMNS_LEGACY, PROFILE_SELECT_WITH_AVATAR_FRAME_LEGACY]
+      : [PROFILE_SELECT_WITH_AVATAR_FRAME, PROFILE_COLUMNS, PROFILE_SELECT_WITH_AVATAR_FRAME_LEGACY, PROFILE_COLUMNS_LEGACY];
 
     for (const select of tryOrder) {
       try {
@@ -317,6 +370,10 @@ export const profilesService = {
     pulse_status_emoji?: string | null;
     pulse_status_updated_at?: string | null;
     pulse_board_enabled?: boolean;
+    weekly_pulseverse_board_enabled?: boolean;
+    app_theme_key?: string | null;
+    profile_theme_key?: string | null;
+    selected_banner_key?: ProfileBannerKey | null;
   }>) {
     const qb = supabase.from('profiles') as any;
     const { data, error } = await qb
@@ -328,6 +385,57 @@ export const profilesService = {
 
     if (error) throw error;
     return rowToProfile(data);
+  },
+
+  /**
+   * Persists free personal + public theme keys. If migration 316 is not applied yet,
+   * falls back to updating app_theme_key only (non-blocking for the app).
+   */
+  async updateThemeKeys(id: string, themeKey: AppThemeKey): Promise<boolean> {
+    const free = resolveAppThemeKey(themeKey);
+    const resolved =
+      themeKey === 'retro_80s'
+        ? 'retro_80s'
+        : themeKey === 'healthcare_horror_stories'
+          ? 'healthcare_horror_stories'
+          : free;
+    const updatedAt = new Date().toISOString();
+    const qb = supabase.from('profiles') as any;
+    try {
+      const { error } = await qb
+        .update({
+          app_theme_key: resolved,
+          profile_theme_key: resolved,
+          updated_at: updatedAt,
+        })
+        .eq('id', id);
+      if (error) throw error;
+      return true;
+    } catch {
+      try {
+        const { error } = await qb
+          .update({ app_theme_key: free, updated_at: updatedAt })
+          .eq('id', id);
+        if (error) throw error;
+        return themeKey !== 'retro_80s' && themeKey !== 'healthcare_horror_stories';
+      } catch {
+        return false;
+      }
+    }
+  },
+
+  async updateSelectedBannerKey(id: string, bannerKey: ProfileBannerKey | null): Promise<boolean> {
+    const updatedAt = new Date().toISOString();
+    const qb = supabase.from('profiles') as any;
+    try {
+      const { error } = await qb
+        .update({ selected_banner_key: bannerKey, updated_at: updatedAt })
+        .eq('id', id);
+      if (error) throw error;
+      return true;
+    } catch {
+      return false;
+    }
   },
 
   async search(query: string): Promise<UserProfile[]> {
@@ -428,10 +536,16 @@ export const profilesService = {
       .maybeSingle();
 
     if (existing) {
-      await follows.delete().eq('id', existing.id);
+      const { error } = await follows.delete().eq('id', existing.id);
+      if (error) {
+        throw new Error(platformRateLimitUserMessage(error) ?? error.message);
+      }
       return false;
     }
-    await follows.insert({ follower_id: followerId, following_id: followingId });
+    const { error } = await follows.insert({ follower_id: followerId, following_id: followingId });
+    if (error) {
+      throw new Error(platformRateLimitUserMessage(error) ?? error.message);
+    }
     return true;
   },
 

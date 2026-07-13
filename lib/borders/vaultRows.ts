@@ -10,6 +10,8 @@ import {
 import { effectiveRarityKey } from '@/lib/shop/catalogUtils';
 import { rarityTierSortKey } from '@/lib/shop/borderBadgeTheme';
 import { resolveShopBorderFrameSlug } from '@/lib/borders/frameSlug';
+import { monthKeyFromLeaderboardPrizeFrame } from '@/lib/borders/monthlyLeaderboardPrizes';
+import { PULSE_JULY_4TH_2026_FRAME_SLUG } from '@/lib/pulseRingRasterAssets';
 
 export type VaultRow =
   | { kind: 'shop'; entry: OwnedBorderEntry }
@@ -22,6 +24,7 @@ function pulseFrameRarityKey(frame: EarnedPulseAvatarFrame['frame']): string | n
 /** Pulse rows only pass filters that make sense for catalog borders. */
 function pulseMatchesAdvancedFilters(row: VaultRow, f: InventoryFilterState): boolean {
   if (row.kind !== 'pulse') return true;
+  if (row.earned.frame.slug === PULSE_JULY_4TH_2026_FRAME_SLUG) return true;
   if (f.collectionKey === '__shop__' || f.collectionKey === '__uncat__') return false;
   if (f.collectionKey && f.collectionKey !== null) return false;
   if (f.rarity) {
@@ -75,7 +78,16 @@ export function buildVaultRows(
     if (slug) shopMirroredFrameSlugs.add(slug);
   }
   const pulse = pulseEarned
-    .filter((earned) => !shopMirroredFrameSlugs.has(earned.frame.slug))
+    .filter((earned) => {
+      if (!shopMirroredFrameSlugs.has(earned.frame.slug)) return true;
+      // Keep campaign shop mirrors visible when the shop inventory row failed to load.
+      if (earned.frame.slug === PULSE_JULY_4TH_2026_FRAME_SLUG) {
+        return !shopEntries.some(
+          (entry) => resolveShopBorderFrameSlug(entry.item) === earned.frame.slug,
+        );
+      }
+      return false;
+    })
     .map((earned) => ({ kind: 'pulse' as const, earned }));
   return [...shop, ...pulse];
 }
@@ -220,6 +232,11 @@ export function sortVaultRows(
           const sa = a.entry.item.season_code ?? '';
           const sb = b.entry.item.season_code ?? '';
           if (sa || sb) return sb.localeCompare(sa);
+        }
+        if (a.kind === 'pulse' && b.kind === 'pulse') {
+          const ma = monthKeyFromLeaderboardPrizeFrame(a.earned.frame) ?? '';
+          const mb = monthKeyFromLeaderboardPrizeFrame(b.earned.frame) ?? '';
+          if (ma || mb) return mb.localeCompare(ma);
         }
         return recentTs(b) - recentTs(a);
       });

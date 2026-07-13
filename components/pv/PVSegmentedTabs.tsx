@@ -3,6 +3,10 @@ import { Pressable, ScrollView, StyleSheet, Text, View, Platform, type StyleProp
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, pulseverse, pvKit, spacing, borderRadius } from '@/theme';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { isLightAppThemeKey, isPremiumPackThemeKey } from '@/theme/appThemes';
+import { AppThemedPill } from '@/components/theme/AppThemedPill';
+import { getPillStyle, getPillTextStyle, usesSemanticThemeRecipes } from '@/theme/appThemeSemantics';
 
 export type PVSegmentItem<T extends string = string> = {
   key: T;
@@ -18,6 +22,8 @@ export type PVSegmentedTabsProps<T extends string = string> = {
   testID?: string;
   /** `inset` = segments inside one track. `twin` = equal standalone pills in a row (e.g. Circles). `scroll` = chip row. */
   variant?: 'scroll' | 'inset' | 'twin';
+  /** When true, pills follow app theme semantic recipes on light palettes. */
+  themed?: boolean;
   /**
    * Inset / twin: outer row width in px (screen − horizontal gutters). Fixes RN Web where `%`/flex
    * widths collapse inside ScrollViews; twin pills split this width 50/50.
@@ -50,12 +56,40 @@ export function PVSegmentedTabs<T extends string>({
   testID,
   variant = 'scroll',
   trackWidth,
+  themed = false,
 }: PVSegmentedTabsProps<T>) {
+  const { currentTheme: theme } = useAppTheme();
+  const recipeThemed = themed && usesSemanticThemeRecipes(theme.key);
+  const premiumPackThemed = recipeThemed && isPremiumPackThemeKey(theme.key);
+  const pillOn = recipeThemed ? getPillStyle(theme, 'selected') : null;
+  const pillOff = recipeThemed ? getPillStyle(theme) : null;
+  const pillTextOn = recipeThemed ? getPillTextStyle(theme, 'selected') : null;
+  const pillTextOff = recipeThemed ? getPillTextStyle(theme) : null;
   if (variant === 'twin') {
     const rowDims =
       trackWidth != null && trackWidth > 0
         ? { width: trackWidth, maxWidth: trackWidth, alignSelf: 'center' as const }
         : null;
+    if (premiumPackThemed) {
+      return (
+        <View style={[styles.twinRow, rowDims, style]} testID={testID}>
+          {items.map((item, index) => (
+            <View
+              key={item.key}
+              style={[styles.twinCell, index < items.length - 1 ? styles.twinCellGap : null]}
+            >
+              <AppThemedPill
+                theme={theme}
+                label={item.label}
+                selected={item.key === selected}
+                onPress={() => onSelect(item.key)}
+                style={styles.twinPillSurface}
+              />
+            </View>
+          ))}
+        </View>
+      );
+    }
     return (
       <View style={[styles.twinRow, rowDims, style]} testID={testID}>
         {items.map((item, index) => {
@@ -72,6 +106,16 @@ export function PVSegmentedTabs<T extends string>({
                 accessibilityState={{ selected: active }}
               >
                 {active ? (
+                  recipeThemed ? (
+                    <View style={[styles.twinPillSurface, pillOn!, activeBloom()]}>
+                      {item.icon ? (
+                        <Ionicons name={item.icon} size={18} color={theme.primary} style={styles.iconGap} />
+                      ) : null}
+                      <Text style={[styles.label, styles.twinLabel, pillTextOn!, { fontWeight: '800' }]} numberOfLines={1}>
+                        {item.label}
+                      </Text>
+                    </View>
+                  ) : (
                   <LinearGradient
                     colors={[SEG.activeFillTop, SEG.activeFillBottom]}
                     start={{ x: 0.5, y: 0 }}
@@ -90,17 +134,28 @@ export function PVSegmentedTabs<T extends string>({
                       {item.label}
                     </Text>
                   </LinearGradient>
+                  )
                 ) : (
                   <View
                     style={[
                       styles.twinPillSurface,
-                      { borderColor: SEG.inactiveBorder, backgroundColor: SEG.idleFill },
+                      recipeThemed
+                        ? pillOff!
+                        : { borderColor: SEG.inactiveBorder, backgroundColor: SEG.idleFill },
                     ]}
                   >
                     {item.icon ? (
-                      <Ionicons name={item.icon} size={18} color={colors.dark.textMuted} style={styles.iconGap} />
+                      <Ionicons
+                        name={item.icon}
+                        size={18}
+                        color={recipeThemed ? theme.textMuted : colors.dark.textMuted}
+                        style={styles.iconGap}
+                      />
                     ) : null}
-                    <Text style={[styles.label, styles.twinLabel]} numberOfLines={1}>
+                    <Text
+                      style={[styles.label, styles.twinLabel, recipeThemed ? pillTextOff! : null]}
+                      numberOfLines={1}
+                    >
                       {item.label}
                     </Text>
                   </View>
@@ -187,6 +242,17 @@ export function PVSegmentedTabs<T extends string>({
     >
       {items.map((item) => {
         const active = item.key === selected;
+        if (premiumPackThemed) {
+          return (
+            <AppThemedPill
+              key={item.key}
+              theme={theme}
+              label={item.label}
+              selected={active}
+              onPress={() => onSelect(item.key)}
+            />
+          );
+        }
         return (
           <Pressable
             key={item.key}

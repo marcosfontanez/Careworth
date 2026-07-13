@@ -374,6 +374,9 @@ verify_jwt = false
 [functions.calculate-circle-weekly-prompt-metrics]
 verify_jwt = false
 
+[functions.pulse-board-weekly-shoutouts]
+verify_jwt = false
+
 [functions.deliver-webhook-outbox]
 verify_jwt = false
 

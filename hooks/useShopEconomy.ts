@@ -5,7 +5,7 @@ import { shopQueriesService } from '@/services/shop/shopQueries';
 import { purchaseService } from '@/services/shop/purchaseService';
 import { pickFeaturedBorder } from '@/lib/shop/catalogUtils';
 import type { PurchaseReceiptRow, ShopItemRow, UserInventoryRow } from '@/lib/shop/types';
-import { totalSparkBalance, totalDiamondBalance } from '@/lib/shop/types';
+import { totalSparkBalance, totalDiamondBalance, availableDiamondBalance } from '@/lib/shop/types';
 
 export function useShopCatalog() {
   return useQuery({
@@ -15,11 +15,7 @@ export function useShopCatalog() {
   });
 }
 
-/**
- * Retired-border drawer — lazy-loaded when the Retired chip is selected.
- * {@link shopQueriesService.getRetiredBorders} currently returns an empty list until
- * real retired shop drops are wired; the hook stays so flipping that flag refetches.
- */
+/** Retired-border drawer — lazy-loaded when the Retired chip is selected. */
 export function useRetiredBorders(enabled: boolean) {
   return useQuery({
     queryKey: shopKeys.retiredBorders(),
@@ -209,4 +205,8 @@ export function useSparkBalanceNumber(wallet: ReturnType<typeof useSparkWallet>[
 
 export function useDiamondBalanceNumber(wallet: ReturnType<typeof useDiamondWallet>['data']) {
   return useMemo(() => totalDiamondBalance(wallet ?? null), [wallet]);
+}
+
+export function useDiamondAvailableBalance(wallet: ReturnType<typeof useDiamondWallet>['data']) {
+  return useMemo(() => availableDiamondBalance(wallet ?? null), [wallet]);
 }

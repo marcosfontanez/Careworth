@@ -21,7 +21,6 @@ export const BORDER_CTA = {
   viewDetails: 'View border',
   supportCause: 'Support this cause',
   visitPartner: 'Visit partner',
-  appStorePurchase: 'Direct purchase · App Store / Google Play',
   webViewOnly: 'Browse-only on web — buy in the app',
 } as const;
 

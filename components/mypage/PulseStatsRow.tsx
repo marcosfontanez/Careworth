@@ -16,6 +16,10 @@ import { formatPulseStat } from '@/utils/pulseScore';
 import { hasSeenPulseTooltip, markPulseTooltipSeen } from '@/lib/pulseTooltipSeen';
 import { PulseHistorySheet } from './PulseHistorySheet';
 import { usePulseScorePillModel } from '@/hooks/usePulseScorePillModel';
+import { useMyPulseSurfaceTheme } from '@/contexts/ProfileRenderThemeContext';
+import { usesSemanticThemeRecipes, getSoftCardStyle, getSoftCardTextStyles } from '@/theme/appThemeSemantics';
+import { isLightAppThemeKey, isPremiumPackThemeKey, type AppTheme } from '@/theme/appThemes';
+import { AppThemedCardShell } from '@/components/theme/AppThemedCardShell';
 
 interface PulseStatsRowProps {
   userId: string | null;
@@ -31,6 +35,8 @@ interface PulseStatsRowProps {
   pulseHistoryEnabled?: boolean;
   onPressFollowers?: () => void;
   onPressFollowing?: () => void;
+  /** When true, stat cards use soft theme surfaces on light palettes. */
+  themed?: boolean;
 }
 
 /**
@@ -49,7 +55,12 @@ export function PulseStatsRow({
   pulseHistoryEnabled = true,
   onPressFollowers,
   onPressFollowing,
+  themed = false,
 }: PulseStatsRowProps) {
+  const theme = useMyPulseSurfaceTheme();
+  const softCard = themed && usesSemanticThemeRecipes(theme.key) ? getSoftCardStyle(theme) : null;
+  const softText = themed && usesSemanticThemeRecipes(theme.key) ? getSoftCardTextStyles(theme) : null;
+  const premiumPackThemed = themed && isPremiumPackThemeKey(theme.key);
   const [historyOpen, setHistoryOpen] = useState(initialHistoryOpen);
   const [tooltipVisible, setTooltipVisible] = useState(false);
   const tooltipOpacity = useRef(new Animated.Value(0)).current;
@@ -110,12 +121,20 @@ export function PulseStatsRow({
           value={formatPulseStat(followers)}
           label="Followers"
           onPress={onPressFollowers}
+          cardStyle={softCard}
+          textStyles={softText}
+          premiumPackThemed={premiumPackThemed}
+          theme={theme}
         />
         <MiniStatCard
           icon="person-outline"
           value={formatPulseStat(following)}
           label="Following"
           onPress={onPressFollowing}
+          cardStyle={softCard}
+          textStyles={softText}
+          premiumPackThemed={premiumPackThemed}
+          theme={theme}
         />
         <View style={styles.pulseCellWrap}>
           <PulseScoreCard
@@ -124,12 +143,19 @@ export function PulseStatsRow({
             tierGlow={tier.glow}
             onPress={pulseHistoryEnabled ? handleOpenHistory : undefined}
             historyDisabled={!pulseHistoryEnabled}
+            themed={themed}
+            softCard={softCard}
+            softText={softText}
+            premiumPackThemed={premiumPackThemed}
+            theme={theme}
           />
           {tooltipVisible ? (
             <PulseFirstTimeTooltip
               opacity={tooltipOpacity}
               accent={tier.accent}
               onDismiss={dismissTooltip}
+              themed={themed}
+              softCard={softCard}
             />
           ) : null}
         </View>
@@ -142,6 +168,7 @@ export function PulseStatsRow({
         isOwner={isOwner}
         highlightShareTier={highlightShareTier && initialHistoryOpen}
         onClose={() => setHistoryOpen(false)}
+        themed={themed}
       />
     </>
   );
@@ -152,40 +179,57 @@ function MiniStatCard({
   value,
   label,
   onPress,
+  cardStyle,
+  textStyles,
+  premiumPackThemed = false,
+  theme,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   value: string;
   label: string;
   onPress?: () => void;
+  cardStyle?: ReturnType<typeof getSoftCardStyle> | null;
+  textStyles?: ReturnType<typeof getSoftCardTextStyles> | null;
+  premiumPackThemed?: boolean;
+  theme?: AppTheme;
 }) {
   const Body = (
-    <View style={styles.miniCard}>
+    <View style={[styles.miniCard, cardStyle]}>
       <View style={styles.iconWell}>
         <Ionicons name={icon} size={18} color={colors.primary.teal} />
       </View>
-      <Text style={styles.miniValue} numberOfLines={1}>
+      <Text style={[styles.miniValue, textStyles?.title]} numberOfLines={1}>
         {value}
       </Text>
-      <Text style={styles.miniLabel} numberOfLines={1}>
+      <Text style={[styles.miniLabel, textStyles?.muted]} numberOfLines={1}>
         {label}
       </Text>
     </View>
   );
 
-  if (onPress) {
+  const shell = onPress ? (
+    <TouchableOpacity
+      style={premiumPackThemed ? styles.miniCardTap : styles.miniCardOuter}
+      onPress={onPress}
+      activeOpacity={0.78}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${value}`}
+    >
+      {Body}
+    </TouchableOpacity>
+  ) : (
+    <View style={premiumPackThemed ? undefined : styles.miniCardOuter}>{Body}</View>
+  );
+
+  if (premiumPackThemed && theme) {
     return (
-      <TouchableOpacity
-        style={styles.miniCardOuter}
-        onPress={onPress}
-        activeOpacity={0.78}
-        accessibilityRole="button"
-        accessibilityLabel={`${label}: ${value}`}
-      >
-        {Body}
-      </TouchableOpacity>
+      <AppThemedCardShell theme={theme} borderRadius={borderRadius.xl} style={styles.miniCardOuter}>
+        {shell}
+      </AppThemedCardShell>
     );
   }
-  return <View style={styles.miniCardOuter}>{Body}</View>;
+
+  return shell;
 }
 
 function PulseScoreCard({
@@ -194,13 +238,25 @@ function PulseScoreCard({
   tierGlow,
   onPress,
   historyDisabled = false,
+  themed = false,
+  softCard,
+  softText,
+  premiumPackThemed = false,
+  theme: surfaceTheme,
 }: {
   score: number;
   tierAccent: string;
   tierGlow: string;
   onPress?: () => void;
   historyDisabled?: boolean;
+  themed?: boolean;
+  softCard?: ReturnType<typeof getSoftCardStyle> | null;
+  softText?: ReturnType<typeof getSoftCardTextStyles> | null;
+  premiumPackThemed?: boolean;
+  theme?: AppTheme;
 }) {
+  const theme = useMyPulseSurfaceTheme();
+  const recipeThemed = themed && usesSemanticThemeRecipes(theme.key);
   const glow = useRef(new Animated.Value(0.45)).current;
   const crownShake = useRef(new Animated.Value(0)).current;
 
@@ -242,11 +298,21 @@ function PulseScoreCard({
     outputRange: ['-7deg', '7deg'],
   });
 
-  return (
+  const card = (
     <Pressable
       style={[
-        styles.pulseCardOuter,
-        { borderColor: `${tierAccent}88`, shadowColor: tierAccent },
+        premiumPackThemed ? styles.pulseCardTap : styles.pulseCardOuter,
+        softCard
+          ? [
+              softCard,
+              {
+                backgroundColor: theme.card,
+                borderColor: `${tierAccent}88`,
+                borderWidth: 1.5,
+                shadowColor: tierAccent,
+              },
+            ]
+          : { borderColor: `${tierAccent}88`, shadowColor: tierAccent },
         historyDisabled ? styles.pulseCardDisabled : null,
       ]}
       onPress={onPress}
@@ -256,10 +322,12 @@ function PulseScoreCard({
         historyDisabled ? 'Pulse Score' : 'View Pulse Score history'
       }
     >
-      <LinearGradient
-        colors={['rgba(8,14,24,0.96)', 'rgba(12,22,38,0.98)']}
-        style={StyleSheet.absoluteFill}
-      />
+      {!recipeThemed ? (
+        <LinearGradient
+          colors={['rgba(8,14,24,0.96)', 'rgba(12,22,38,0.98)']}
+          style={StyleSheet.absoluteFill}
+        />
+      ) : null}
       <Animated.View
         pointerEvents="none"
         style={[
@@ -268,7 +336,7 @@ function PulseScoreCard({
             backgroundColor: tierGlow,
             opacity: glow.interpolate({
               inputRange: [0.45, 1],
-              outputRange: [0.18, 0.42],
+              outputRange: recipeThemed ? [0.08, 0.2] : [0.18, 0.42],
             }),
           },
         ]}
@@ -276,11 +344,22 @@ function PulseScoreCard({
       <View style={styles.pulseCardInner}>
         <Animated.View style={[styles.crownRow, { transform: [{ rotate }] }]}>
           <Text style={styles.crownEmoji}>👑</Text>
-          <View style={[styles.pulseTick, { borderColor: tierAccent }]}>
+          <View
+            style={[
+              styles.pulseTick,
+              {
+                borderColor: tierAccent,
+                backgroundColor: recipeThemed ? theme.cardAlt : 'rgba(6,14,26,0.85)',
+              },
+            ]}
+          >
             <Ionicons name="pulse" size={10} color={tierAccent} />
           </View>
         </Animated.View>
-        <Text style={styles.pulseScoreNum} numberOfLines={1}>
+        <Text
+          style={[styles.pulseScoreNum, softText?.title, recipeThemed && { color: theme.text }]}
+          numberOfLines={1}
+        >
           {score}
         </Text>
         <Text style={[styles.pulseLabel, { color: tierAccent }]} numberOfLines={1}>
@@ -289,17 +368,34 @@ function PulseScoreCard({
       </View>
     </Pressable>
   );
+
+  if (premiumPackThemed && surfaceTheme) {
+    return (
+      <AppThemedCardShell theme={surfaceTheme} borderRadius={borderRadius.xl} style={styles.pulseCardOuter}>
+        {card}
+      </AppThemedCardShell>
+    );
+  }
+
+  return card;
 }
 
 function PulseFirstTimeTooltip({
   opacity,
   accent,
   onDismiss,
+  themed = false,
+  softCard,
 }: {
   opacity: Animated.Value;
   accent: string;
   onDismiss: () => void;
+  themed?: boolean;
+  softCard?: ReturnType<typeof getSoftCardStyle> | null;
 }) {
+  const theme = useMyPulseSurfaceTheme();
+  const light = themed && isLightAppThemeKey(theme.key);
+
   return (
     <Animated.View
       pointerEvents="box-none"
@@ -322,19 +418,42 @@ function PulseFirstTimeTooltip({
         onPress={onDismiss}
         style={[
           styles.tooltipBubble,
-          { borderColor: `${accent}66`, shadowColor: accent },
+          light && softCard
+            ? [
+                softCard,
+                {
+                  backgroundColor: theme.card,
+                  borderColor: `${accent}55`,
+                },
+              ]
+            : { borderColor: `${accent}66`, shadowColor: accent },
         ]}
       >
         <View style={styles.tooltipIconCircle}>
           <Ionicons name="pulse" size={11} color={accent} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.tooltipTitle}>This is your Pulse</Text>
-          <Text style={styles.tooltipBody}>Tap to see the five signals behind it.</Text>
+          <Text style={[styles.tooltipTitle, light && { color: theme.text }]}>
+            This is your Pulse
+          </Text>
+          <Text style={[styles.tooltipBody, light && { color: theme.textMuted }]}>
+            Tap to see the five signals behind it.
+          </Text>
         </View>
-        <Ionicons name="close" size={14} color={colors.dark.textMuted} />
+        <Ionicons
+          name="close"
+          size={14}
+          color={light ? theme.textMuted : colors.dark.textMuted}
+        />
       </Pressable>
-      <View style={[styles.tooltipArrow, { borderTopColor: colors.dark.cardAlt }]} />
+      <View
+        style={[
+          styles.tooltipArrow,
+          {
+            borderTopColor: light ? theme.card : colors.dark.cardAlt,
+          },
+        ]}
+      />
     </Animated.View>
   );
 }
@@ -347,6 +466,10 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
   },
   miniCardOuter: {
+    flex: 1,
+    minWidth: 0,
+  },
+  miniCardTap: {
     flex: 1,
     minWidth: 0,
   },
@@ -395,6 +518,17 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-start',
   },
   pulseCardOuter: {
+    flex: 1,
+    borderRadius: borderRadius.xl,
+    borderWidth: 1.5,
+    overflow: 'hidden',
+    minHeight: 118,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.22,
+    shadowRadius: 10,
+    elevation: 5,
+  },
+  pulseCardTap: {
     flex: 1,
     borderRadius: borderRadius.xl,
     borderWidth: 1.5,

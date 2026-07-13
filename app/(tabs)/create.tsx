@@ -15,12 +15,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, borderRadius, layout, typography, pulseverse, shadows, spacing, tabBarScrollPaddingBottom } from '@/theme';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { PVPageBackground } from '@/components/pv/PVPageBackground';
 import { pulseImageListThumbProps } from '@/lib/pulseImage';
 import { PulseLeaderboards } from '@/components/leaderboards/PulseLeaderboards';
 import { useFeatureFlags } from '@/lib/featureFlags';
 import { liveGoLiveHref } from '@/lib/navigation/liveRoutes';
 import { ShopEntryCard } from '@/components/shop/premium/ShopEntryCard';
 import { CreatorHubGlassBackdrop } from '@/components/pv/CreatorHubGlassBackdrop';
+import { CreatorHubGlassSurface } from '@/components/pv/CreatorHubGlassSurface';
+import { CreatorHubPressTile } from '@/components/pv/CreatorHubPressTile';
+import { AppThemedCardShell } from '@/components/theme/AppThemedCardShell';
 import { PVSectionHeader } from '@/components/pv/PVSectionHeader';
 import { loadDraft, draftDataHasContent } from '@/lib/drafts';
 
@@ -137,6 +142,18 @@ export default function CreateScreen() {
   }, [hubFocused]);
 
   const draftCount = (videoDraft ? 1 : 0) + (imageDraft ? 1 : 0);
+  const { currentTheme: theme } = useAppTheme();
+  const hubText = useMemo(
+    () =>
+      StyleSheet.create({
+        heroTileTitle: { ...typography.bodyMedium, fontWeight: '800', color: theme.text, letterSpacing: -0.2 },
+        heroTileSub: { ...typography.caption, fontWeight: '600', color: theme.textMuted, marginTop: -2 },
+        tileTitle: { ...typography.bodyMedium, fontWeight: '800', color: theme.text, letterSpacing: -0.2 },
+        tileSub: { ...typography.caption, fontWeight: '600', color: theme.textMuted, marginTop: 2 },
+        draftBadgeText: { fontSize: 11, fontWeight: '900', color: theme.textInverse, letterSpacing: 0.3 },
+      }),
+    [theme],
+  );
 
   const openShop = useCallback(() => {
     router.push('/pulse-shop' as any);
@@ -166,18 +183,17 @@ export default function CreateScreen() {
   }, [router, videoDraft, imageDraft]);
 
   return (
-    <View style={styles.container}>
-      <LinearGradient colors={[...pulseverse.screenGradient]} style={StyleSheet.absoluteFill} />
+    <PVPageBackground themed style={styles.container}>
       <View style={[styles.topBar, { paddingTop: insets.top + spacing.sm }]}>
         <View style={{ flex: 1 }} />
         <TouchableOpacity
           onPress={openShop}
-          style={styles.headerShopPill}
+          style={[styles.headerShopPill, { borderColor: `${theme.primary}55` }]}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Open Pulse Shop"
         >
-          <CreatorHubGlassBackdrop borderRadius={borderRadius.full} blurIntensity={36} />
+          <CreatorHubGlassBackdrop borderRadius={borderRadius.full} blurIntensity={36} themed />
           <View style={styles.headerShopPillInner}>
             <Ionicons name="storefront-outline" size={20} color={pulseverse.electric} />
             <Text style={styles.headerShopLabel}>Shop</Text>
@@ -195,13 +211,20 @@ export default function CreateScreen() {
         nestedScrollEnabled
       >
         <View style={styles.hero}>
-          <Image
-            source={CREATOR_HUB_BANNER}
-            style={styles.heroBanner}
-            contentFit="contain"
-            accessibilityLabel="PulseVerse Creator Hub"
-            {...pulseImageListThumbProps}
-          />
+          <View
+            style={[
+              styles.heroBannerShell,
+              { backgroundColor: theme.card, borderColor: theme.border },
+            ]}
+          >
+            <Image
+              source={CREATOR_HUB_BANNER}
+              style={styles.heroBanner}
+              contentFit="contain"
+              accessibilityLabel="PulseVerse Creator Hub"
+              {...pulseImageListThumbProps}
+            />
+          </View>
         </View>
 
         <View style={styles.hubSection}>
@@ -210,78 +233,73 @@ export default function CreateScreen() {
             kicker="Create"
             title="Start creating"
             subtitle="Record or upload, add photos, start a feed discussion, or combine clips into one merged post. Thumbnails, schedules, and extra polish live under Advanced on the video screen."
+            themed
           />
-          <View style={styles.hubPanel}>
-            <CreatorHubGlassBackdrop borderRadius={borderRadius['2xl']} blurIntensity={44} />
+          <CreatorHubGlassSurface borderRadius={borderRadius['2xl']} style={styles.hubPanel} blurIntensity={44}>
             <View style={styles.hubPanelForeground}>
               <View style={styles.heroPairRow}>
-                <TouchableOpacity
+                <CreatorHubPressTile
                   style={styles.heroTile}
-                  activeOpacity={0.88}
+                  borderRadius={borderRadius.card}
+                  accent={pulseverse.hubTilePurple}
                   onPress={() => router.push('/create/video-camera' as any)}
-                  accessibilityRole="button"
                   accessibilityLabel="Record video"
                 >
-                  <CreatorHubGlassBackdrop borderRadius={borderRadius.card} blurIntensity={28} />
-                  <CreatorHubTileTopSheen accent={pulseverse.hubTilePurple} radius={borderRadius.card} />
                   <View style={styles.heroTileForeground}>
                     <View style={[styles.heroTileIcon, { backgroundColor: pulseverse.hubTilePurpleBg }]}>
                       <Ionicons name="videocam" size={28} color={pulseverse.hubTilePurple} />
                     </View>
-                    <Text style={styles.heroTileTitle}>Record</Text>
-                    <Text style={styles.heroTileSub}>Camera</Text>
+                    <Text style={hubText.heroTileTitle}>Record</Text>
+                    <Text style={hubText.heroTileSub}>Camera</Text>
                   </View>
-                </TouchableOpacity>
+                </CreatorHubPressTile>
 
-                <TouchableOpacity
+                <CreatorHubPressTile
                   style={styles.heroTile}
-                  activeOpacity={0.88}
+                  borderRadius={borderRadius.card}
+                  accent={pulseverse.hubTileGreen}
                   onPress={() => router.push('/create/video?mode=upload' as any)}
-                  accessibilityRole="button"
                   accessibilityLabel="Upload video"
                 >
-                  <CreatorHubGlassBackdrop borderRadius={borderRadius.card} blurIntensity={28} />
-                  <CreatorHubTileTopSheen accent={pulseverse.hubTileGreen} radius={borderRadius.card} />
                   <View style={styles.heroTileForeground}>
                     <View style={[styles.heroTileIcon, { backgroundColor: pulseverse.hubTileGreenBg }]}>
                       <Ionicons name="cloud-upload" size={28} color={pulseverse.hubTileGreen} />
                     </View>
-                    <Text style={styles.heroTileTitle}>Upload</Text>
-                    <Text style={styles.heroTileSub}>Gallery</Text>
+                    <Text style={hubText.heroTileTitle}>Upload</Text>
+                    <Text style={hubText.heroTileSub}>Gallery</Text>
                   </View>
-                </TouchableOpacity>
+                </CreatorHubPressTile>
               </View>
 
-              <TouchableOpacity
+              <CreatorHubPressTile
                 style={styles.photoTile}
-                activeOpacity={0.88}
+                borderRadius={borderRadius.card}
+                accent={pulseverse.hubTileBlue}
                 onPress={() => router.push('/create/image' as any)}
-                accessibilityRole="button"
                 accessibilityLabel="Add photo or carousel"
               >
-                <CreatorHubGlassBackdrop borderRadius={borderRadius.card} blurIntensity={28} />
-                <CreatorHubTileTopSheen accent={pulseverse.hubTileBlue} radius={borderRadius.card} />
                 <View style={styles.tileForeground}>
                   <View style={[styles.tileIcon, { backgroundColor: pulseverse.hubTileBlueBg }]}>
                     <Ionicons name="images" size={26} color={pulseverse.hubTileBlue} />
                   </View>
                   <View style={styles.tileText}>
-                    <Text style={styles.tileTitle}>Photo / carousel</Text>
-                    <Text style={styles.tileSub}>Layouts & multi-photo posts</Text>
+                    <Text style={hubText.tileTitle}>Photo / carousel</Text>
+                    <Text style={hubText.tileSub}>Layouts & multi-photo posts</Text>
                   </View>
-                  <Ionicons name="chevron-forward" size={18} color={colors.dark.textMuted} />
+                  <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
                 </View>
-              </TouchableOpacity>
+              </CreatorHubPressTile>
 
               {showFeedDiscussion ? (
-                <TouchableOpacity
-                  style={styles.photoTile}
+              <AppThemedCardShell borderRadius={borderRadius.card} style={styles.photoTile}>
+              <TouchableOpacity
+                style={styles.photoTilePress}
                   activeOpacity={0.88}
                   onPress={() => router.push('/create/text' as any)}
                   accessibilityRole="button"
                   accessibilityLabel="Feed discussion — text post for main feed"
                 >
-                  <CreatorHubGlassBackdrop borderRadius={borderRadius.card} blurIntensity={28} />
+                  <CreatorHubGlassBackdrop borderRadius={borderRadius.card} blurIntensity={28} themed />
                   <CreatorHubTileTopSheen accent={colors.primary.teal} radius={borderRadius.card} />
                   <View style={styles.tileForeground}>
                     <View
@@ -297,26 +315,28 @@ export default function CreateScreen() {
                       <Ionicons name="chatbubbles-outline" size={26} color={colors.primary.teal} />
                     </View>
                     <View style={styles.tileText}>
-                      <Text style={styles.tileTitle}>Feed discussion</Text>
-                      <Text style={styles.tileSub}>
+                      <Text style={hubText.tileTitle}>Feed discussion</Text>
+                      <Text style={hubText.tileSub}>
                         Text for For You / Following — separate from My Pulse Thoughts (profile tab)
                       </Text>
                     </View>
-                    <Ionicons name="chevron-forward" size={18} color={colors.dark.textMuted} />
+                    <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
                   </View>
                 </TouchableOpacity>
+              </AppThemedCardShell>
               ) : null}
 
               {showCombineClips ? (
                 <>
-                  <TouchableOpacity
-                    style={styles.photoTile}
+              <AppThemedCardShell borderRadius={borderRadius.card} style={styles.photoTile}>
+              <TouchableOpacity
+                style={styles.photoTilePress}
                     activeOpacity={0.88}
                     onPress={() => router.push('/create/video?openStitch=series' as any)}
                     accessibilityRole="button"
                     accessibilityLabel="Combine video clips"
                   >
-                    <CreatorHubGlassBackdrop borderRadius={borderRadius.card} blurIntensity={28} />
+                    <CreatorHubGlassBackdrop borderRadius={borderRadius.card} blurIntensity={28} themed />
                     <CreatorHubTileTopSheen accent={pulseverse.electric} radius={borderRadius.card} />
                     <View style={styles.tileForeground}>
                       <View
@@ -328,24 +348,26 @@ export default function CreateScreen() {
                         <Ionicons name="git-merge-outline" size={26} color={pulseverse.electric} />
                       </View>
                       <View style={styles.tileText}>
-                        <Text style={styles.tileTitle}>Combine clips</Text>
-                        <Text style={styles.tileSub}>Join multiple clips into one video · merged on the server</Text>
+                        <Text style={hubText.tileTitle}>Combine clips</Text>
+                        <Text style={hubText.tileSub}>Join multiple clips into one video · merged on the server</Text>
                       </View>
-                      <Ionicons name="chevron-forward" size={18} color={colors.dark.textMuted} />
+                      <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
                     </View>
                   </TouchableOpacity>
+              </AppThemedCardShell>
                 </>
               ) : null}
 
               {showBrollStudio ? (
-                <TouchableOpacity
-                  style={styles.photoTile}
+              <AppThemedCardShell borderRadius={borderRadius.card} style={styles.photoTile}>
+              <TouchableOpacity
+                style={styles.photoTilePress}
                   activeOpacity={0.88}
                   onPress={() => router.push('/create/broll-studio' as any)}
                   accessibilityRole="button"
                   accessibilityLabel="Open B-roll Studio"
                 >
-                  <CreatorHubGlassBackdrop borderRadius={borderRadius.card} blurIntensity={28} />
+                  <CreatorHubGlassBackdrop borderRadius={borderRadius.card} blurIntensity={28} themed />
                   <CreatorHubTileTopSheen accent={pulseverse.storeAccent} radius={borderRadius.card} />
                   <View style={styles.tileForeground}>
                     <View
@@ -357,23 +379,25 @@ export default function CreateScreen() {
                       <Ionicons name="film-outline" size={26} color={pulseverse.storeAccent} />
                     </View>
                     <View style={styles.tileText}>
-                      <Text style={styles.tileTitle}>B-roll Studio</Text>
-                      <Text style={styles.tileSub}>{brollStudioSubtitle}</Text>
+                      <Text style={hubText.tileTitle}>B-roll Studio</Text>
+                      <Text style={hubText.tileSub}>{brollStudioSubtitle}</Text>
                     </View>
-                    <Ionicons name="chevron-forward" size={18} color={colors.dark.textMuted} />
+                    <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
                   </View>
                 </TouchableOpacity>
+              </AppThemedCardShell>
               ) : null}
 
               {showTemplateStudio ? (
-                <TouchableOpacity
-                  style={styles.photoTile}
+              <AppThemedCardShell borderRadius={borderRadius.card} style={styles.photoTile}>
+              <TouchableOpacity
+                style={styles.photoTilePress}
                   activeOpacity={0.88}
                   onPress={() => router.push('/create/templates' as any)}
                   accessibilityRole="button"
                   accessibilityLabel="Open Creator Templates"
                 >
-                  <CreatorHubGlassBackdrop borderRadius={borderRadius.card} blurIntensity={28} />
+                  <CreatorHubGlassBackdrop borderRadius={borderRadius.card} blurIntensity={28} themed />
                   <CreatorHubTileTopSheen accent={colors.primary.teal} radius={borderRadius.card} />
                   <View style={styles.tileForeground}>
                     <View
@@ -385,17 +409,19 @@ export default function CreateScreen() {
                       <Ionicons name="grid-outline" size={26} color={colors.primary.teal} />
                     </View>
                     <View style={styles.tileText}>
-                      <Text style={styles.tileTitle}>Templates</Text>
-                      <Text style={styles.tileSub}>Start with a polished creator layout</Text>
+                      <Text style={hubText.tileTitle}>Templates</Text>
+                      <Text style={hubText.tileSub}>Start with a polished creator layout</Text>
                     </View>
-                    <Ionicons name="chevron-forward" size={18} color={colors.dark.textMuted} />
+                    <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
                   </View>
                 </TouchableOpacity>
+              </AppThemedCardShell>
               ) : null}
 
               <View style={styles.quickRow}>
+                <AppThemedCardShell borderRadius={borderRadius.lg} style={styles.quickPill}>
                 <TouchableOpacity
-                  style={styles.quickPill}
+                  style={styles.quickPillPress}
                   activeOpacity={0.85}
                   onPress={openDrafts}
                   accessibilityRole="button"
@@ -403,44 +429,48 @@ export default function CreateScreen() {
                     draftCount > 0 ? `Drafts, ${draftCount} saved` : 'Drafts, none saved yet'
                   }
                 >
-                  <CreatorHubGlassBackdrop borderRadius={borderRadius.lg} blurIntensity={22} />
+                  <CreatorHubGlassBackdrop borderRadius={borderRadius.lg} blurIntensity={22} themed />
                   <CreatorHubTileTopSheen accent={colors.primary.teal} radius={borderRadius.lg} height={4} />
                   <View style={styles.quickPillInner}>
                     <Ionicons name="document-text-outline" size={18} color={colors.primary.teal} />
                     <Text style={styles.quickPillText}>Drafts</Text>
                     {draftCount > 0 ? (
                       <View style={styles.draftBadge}>
-                        <Text style={styles.draftBadgeText}>{draftCount}</Text>
+                        <Text style={hubText.draftBadgeText}>{draftCount}</Text>
                       </View>
                     ) : null}
                   </View>
                 </TouchableOpacity>
+                </AppThemedCardShell>
 
+                <AppThemedCardShell borderRadius={borderRadius.lg} style={styles.quickPill}>
                 <TouchableOpacity
-                  style={styles.quickPill}
+                  style={styles.quickPillPress}
                   activeOpacity={0.85}
                   onPress={() => router.push('/create/scheduled-posts' as any)}
                   accessibilityRole="button"
                   accessibilityLabel="Scheduled posts"
                 >
-                  <CreatorHubGlassBackdrop borderRadius={borderRadius.lg} blurIntensity={22} />
+                  <CreatorHubGlassBackdrop borderRadius={borderRadius.lg} blurIntensity={22} themed />
                   <CreatorHubTileTopSheen accent={pulseverse.storeAccent} radius={borderRadius.lg} height={4} />
                   <View style={styles.quickPillInner}>
                     <Ionicons name="calendar-outline" size={18} color={pulseverse.storeAccent} />
                     <Text style={styles.quickPillText}>Scheduled</Text>
                   </View>
                 </TouchableOpacity>
+                </AppThemedCardShell>
               </View>
 
               {liveStreaming ? (
-                <TouchableOpacity
-                  style={styles.photoTile}
+              <AppThemedCardShell borderRadius={borderRadius.card} style={styles.photoTile}>
+              <TouchableOpacity
+                style={styles.photoTilePress}
                   activeOpacity={0.88}
                   onPress={() => router.push(liveGoLiveHref())}
                   accessibilityRole="button"
                   accessibilityLabel="Go Live — broadcast live"
                 >
-                  <CreatorHubGlassBackdrop borderRadius={borderRadius.card} blurIntensity={28} />
+                  <CreatorHubGlassBackdrop borderRadius={borderRadius.card} blurIntensity={28} themed />
                   <CreatorHubTileTopSheen accent={pulseverse.livePink} radius={borderRadius.card} />
                   <View style={styles.tileForeground}>
                     <View
@@ -456,15 +486,16 @@ export default function CreateScreen() {
                       <Ionicons name="radio" size={26} color={pulseverse.livePink} />
                     </View>
                     <View style={styles.tileText}>
-                      <Text style={styles.tileTitle}>Go Live</Text>
-                      <Text style={styles.tileSub}>Broadcast live to your audience</Text>
+                      <Text style={hubText.tileTitle}>Go Live</Text>
+                      <Text style={hubText.tileSub}>Broadcast live to your audience</Text>
                     </View>
-                    <Ionicons name="chevron-forward" size={18} color={colors.dark.textMuted} />
+                    <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
                   </View>
                 </TouchableOpacity>
+              </AppThemedCardShell>
               ) : null}
             </View>
-          </View>
+          </CreatorHubGlassSurface>
         </View>
 
         <HubSectionDivider />
@@ -481,11 +512,12 @@ export default function CreateScreen() {
             kicker="Community"
             title="Pulse leaderboards"
             subtitle="Monthly rankings, lifetime honors, and top creators on PulseVerse."
+            themed
           />
           <PulseLeaderboards />
         </View>
       </ScrollView>
-    </View>
+    </PVPageBackground>
   );
 }
 
@@ -610,6 +642,14 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.lg,
     width: '100%',
   },
+  heroBannerShell: {
+    width: '100%',
+    maxWidth: 560,
+    borderRadius: borderRadius.xl,
+    borderWidth: 1,
+    overflow: 'hidden',
+    ...shadows.subtle,
+  },
   heroBanner: {
     width: '100%',
     maxWidth: 560,
@@ -666,6 +706,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(148,163,184,0.18)',
     ...shadows.subtle,
+  },
+  photoTilePress: {
+    position: 'relative',
+    zIndex: 2,
+  },
+  quickPillPress: {
+    position: 'relative',
+    zIndex: 2,
   },
   tileForeground: {
     flexDirection: 'row',

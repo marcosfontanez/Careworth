@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { repairCircleDisplayText } from '@/lib/circles/circleDisplayEncoding';
 import type { CircleWeeklyPrompt } from '@/lib/circleWeeklyPrompts';
 
 /**
@@ -65,9 +66,9 @@ export const circleWeeklyPromptsService = {
     return {
       id: row.id,
       promptId: row.id,
-      title: row.prompt_title,
-      body: row.prompt_body,
-      cta: row.prompt_cta?.trim() || 'Start a thread',
+      title: repairCircleDisplayText(row.prompt_title),
+      body: repairCircleDisplayText(row.prompt_body),
+      cta: repairCircleDisplayText(row.prompt_cta?.trim() || 'Start a thread'),
       weekStartDate: row.week_start_date,
       promptStyle: row.prompt_style ?? null,
       source: row.generation_source ?? 'ai',

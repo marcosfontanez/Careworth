@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import type { Database } from '@/lib/database.types';
 import type { ProfileBoardFeed } from '@/lib/pulseBoardRetention';
 import {
   PULSE_BOARD_OWNER_MANAGEMENT_MAX,
@@ -9,17 +10,35 @@ import {
   profileRowToCreatorSummary,
 } from '@/services/supabase/profileRowMapper';
 import type { ProfileBoardShoutout } from '@/types';
+import { platformRateLimitUserMessage } from '@/lib/platformRateLimit';
+
+type BoardShoutoutRow = Database['public']['Tables']['profile_board_shoutouts']['Row'];
+type BoardFeedRpcPayload = {
+  pinned?: BoardShoutoutRow | null;
+  items?: BoardShoutoutRow[] | null;
+  is_owner_view?: boolean;
+};
 
 const LEGACY_BOARD_SELECT =
-  'id, profile_owner_id, author_id, body, status, pinned_at, created_at';
+  'id, profile_owner_id, author_id, body, status, pinned_at, created_at, archived_at';
 
-function rowToShoutout(row: Record<string, unknown>, author?: ProfileBoardShoutout['author']): ProfileBoardShoutout {
+function rowToShoutout(
+  row: BoardShoutoutRow | Record<string, unknown>,
+  author?: ProfileBoardShoutout['author'],
+): ProfileBoardShoutout {
+  const entryType = (row.entry_type as ProfileBoardShoutout['entryType']) ?? 'user';
+  const authorIdRaw = row.author_id;
   return {
     id: String(row.id),
     profileOwnerId: String(row.profile_owner_id),
-    authorId: String(row.author_id),
+    authorId: authorIdRaw == null ? null : String(authorIdRaw),
     body: String(row.body ?? '').trim(),
     status: (row.status as ProfileBoardShoutout['status']) ?? 'active',
+    entryType,
+    source: (row.source as string | null) ?? null,
+    templateId: row.template_id != null ? String(row.template_id) : null,
+    campaignKey: (row.campaign_key as string | null) ?? null,
+    weekStartDate: row.week_start_date != null ? String(row.week_start_date) : null,
     pinnedAt: (row.pinned_at as string | null) ?? null,
     archivedAt: (row.archived_at as string | null) ?? null,
     createdAt: String(row.created_at ?? new Date().toISOString()),
@@ -30,7 +49,16 @@ function rowToShoutout(row: Record<string, unknown>, author?: ProfileBoardShouto
 async function hydrateAuthors(
   rows: Record<string, unknown>[],
 ): Promise<Map<string, ProfileBoardShoutout['author']>> {
-  const authorIds = [...new Set(rows.map((row) => String(row.author_id ?? '')).filter(Boolean))];
+  const authorIds = [
+    ...new Set(
+      rows
+        .map((row) => {
+          const id = row.author_id;
+          return id == null ? '' : String(id);
+        })
+        .filter(Boolean),
+    ),
+  ];
   if (authorIds.length === 0) return new Map();
 
   const { data } = await supabase
@@ -46,6 +74,9 @@ async function hydrateAuthors(
 }
 
 function mapBoardError(err: unknown): string {
+  const platform = platformRateLimitUserMessage(err);
+  if (platform) return platform;
+
   const msg =
     err && typeof err === 'object' && 'message' in err
       ? String((err as { message?: string }).message ?? '')
@@ -122,7 +153,7 @@ export const profileBoardShoutoutsService = {
   async getFeed(profileOwnerId: string): Promise<ProfileBoardFeed> {
     const { data, error } = await supabase.rpc('get_profile_board_shoutouts', {
       p_profile_owner_id: profileOwnerId,
-    } as never);
+    });
 
     if (error) {
       if (__DEV__) {
@@ -131,24 +162,20 @@ export const profileBoardShoutoutsService = {
       return getFeedLegacy(profileOwnerId);
     }
 
-    const payload = (data ?? {}) as {
-      pinned?: Record<string, unknown> | null;
-      items?: Record<string, unknown>[] | null;
-      is_owner_view?: boolean;
-    };
+    const payload = (data ?? {}) as BoardFeedRpcPayload;
 
     const rawRows = [
       ...(payload.pinned ? [payload.pinned] : []),
-      ...((payload.items ?? []) as Record<string, unknown>[]),
+      ...(payload.items ?? []),
     ];
     const authors = await hydrateAuthors(rawRows);
 
     const pinned = payload.pinned
-      ? rowToShoutout(payload.pinned, authors.get(String(payload.pinned.author_id)))
+      ? rowToShoutout(payload.pinned, authors.get(String(payload.pinned.author_id ?? '')))
       : null;
 
-    const items = ((payload.items ?? []) as Record<string, unknown>[])
-      .map((row) => rowToShoutout(row, authors.get(String(row.author_id))))
+    const items = (payload.items ?? [])
+      .map((row) => rowToShoutout(row, authors.get(String(row.author_id ?? ''))))
       .filter((s) => s.body.length > 0);
 
     return {
@@ -168,12 +195,12 @@ export const profileBoardShoutoutsService = {
     const { data, error } = await supabase.rpc('post_profile_board_shoutout', {
       p_profile_owner_id: profileOwnerId,
       p_body: body,
-    } as never);
+    });
 
     if (error) throw new Error(mapBoardError(error));
     if (!data) throw new Error('Something went wrong. Please try again.');
 
-    const row = data as Record<string, unknown>;
+    const row = data;
     const authorId = String(row.author_id ?? '');
     let author: ProfileBoardShoutout['author'];
     if (authorId) {
@@ -185,17 +212,7 @@ export const profileBoardShoutoutsService = {
       if (authorRow) author = profileRowToCreatorSummary(authorRow);
     }
 
-    return {
-      id: String(row.id),
-      profileOwnerId: String(row.profile_owner_id),
-      authorId,
-      body: String(row.body ?? '').trim(),
-      status: (row.status as ProfileBoardShoutout['status']) ?? 'active',
-      pinnedAt: (row.pinned_at as string | null) ?? null,
-      archivedAt: (row.archived_at as string | null) ?? null,
-      createdAt: String(row.created_at ?? new Date().toISOString()),
-      author,
-    };
+    return rowToShoutout(row, author);
   },
 
   async moderate(
@@ -205,7 +222,7 @@ export const profileBoardShoutoutsService = {
     const { error } = await supabase.rpc('moderate_profile_board_shoutout', {
       p_shoutout_id: shoutoutId,
       p_action: action,
-    } as never);
+    });
     if (error) throw new Error(mapBoardError(error));
   },
 };

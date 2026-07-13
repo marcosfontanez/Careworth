@@ -5,12 +5,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, borderRadius, layout, spacing, typography, pulseverse } from '@/theme';
 import { CreatorHubGlassBackdrop } from '@/components/pv/CreatorHubGlassBackdrop';
+import { CreatorHubGlassSurface } from '@/components/pv/CreatorHubGlassSurface';
+import { AppThemedCardShell } from '@/components/theme/AppThemedCardShell';
 import { PROFILE_NEON_BORDER_PRESETS } from '@/components/mypage/ProfileNeonPills';
 import { pulseImageFeedHeroProps, pulseImageListThumbProps } from '@/lib/pulseImage';
 import { LivePill } from '@/components/live/LivePill';
 import { LiveViewerBadge } from '@/components/live/LiveViewerBadge';
 import { formatCount } from '@/utils/format';
 import type { LiveHubCategoryTab, LiveHubStream, LiveModeType, LiveScheduledEvent } from '@/types/liveHub';
+import { useAppTheme } from '@/hooks/useAppTheme';
 
 const W = Dimensions.get('window').width;
 const TREND_COL_W = (W - layout.screenPadding * 2 - spacing.md) / 2;
@@ -82,6 +85,14 @@ export function LiveHubCategoryBar({
   /** Tighter vertical padding when the Live header is collapsed on scroll. */
   compact?: boolean;
 }) {
+  const { currentTheme: theme } = useAppTheme();
+  const chipIdle = useMemo(
+    () => ({
+      backgroundColor: theme.chipBackground,
+      borderColor: theme.border,
+    }),
+    [theme.chipBackground, theme.border],
+  );
   const [expanded, setExpanded] = useState(() => FILTER_OVERFLOW.includes(active));
 
   useEffect(() => {
@@ -104,9 +115,9 @@ export function LiveHubCategoryBar({
   const showLess = expanded && FILTER_PRIMARY.includes(active);
 
   return (
-    <View style={styles.chipRailShell}>
+    <View style={[styles.chipRailShell, { borderBottomColor: theme.divider }]}>
       <View style={styles.chipRailGlass} pointerEvents="none">
-        <CreatorHubGlassBackdrop borderRadius={0} blurIntensity={28} />
+        <CreatorHubGlassBackdrop borderRadius={0} blurIntensity={28} themed />
       </View>
       <ScrollView
         horizontal
@@ -132,7 +143,7 @@ export function LiveHubCategoryBar({
                   end={{ x: 1, y: 1 }}
                   style={styles.chipNeonRing}
                 >
-                  <View style={styles.chipNeonInner}>
+                  <View style={[styles.chipNeonInner, { backgroundColor: theme.tabBackground, borderColor: theme.border }]}>
                     <Text style={styles.chipTxtNeon} numberOfLines={1}>
                       {FILTER_LABELS[id]}
                     </Text>
@@ -145,11 +156,11 @@ export function LiveHubCategoryBar({
             <Pressable
               key={id}
               onPress={() => onChange(id)}
-              style={styles.chip}
+              style={[styles.chip, chipIdle]}
               accessibilityRole="tab"
               accessibilityState={{ selected: false }}
             >
-              <Text style={styles.chipTxt} numberOfLines={1}>
+              <Text style={[styles.chipTxt, { color: theme.textMuted }]} numberOfLines={1}>
                 {FILTER_LABELS[id]}
               </Text>
             </Pressable>
@@ -158,22 +169,22 @@ export function LiveHubCategoryBar({
         {!expanded ? (
           <Pressable
             onPress={() => setExpanded(true)}
-            style={styles.chipMore}
+            style={[styles.chipMore, chipIdle]}
             accessibilityRole="button"
             accessibilityLabel="More live filters"
           >
-            <Text style={styles.chipMoreTxt}>More</Text>
-            <Ionicons name="chevron-down" size={14} color={colors.dark.textMuted} />
+            <Text style={[styles.chipMoreTxt, { color: theme.textMuted }]}>More</Text>
+            <Ionicons name="chevron-down" size={14} color={theme.textMuted} />
           </Pressable>
         ) : showLess ? (
           <Pressable
             onPress={() => setExpanded(false)}
-            style={styles.chipMore}
+            style={[styles.chipMore, chipIdle]}
             accessibilityRole="button"
             accessibilityLabel="Fewer filters"
           >
-            <Text style={styles.chipMoreTxt}>Less</Text>
-            <Ionicons name="chevron-up" size={14} color={colors.dark.textMuted} />
+            <Text style={[styles.chipMoreTxt, { color: theme.textMuted }]}>Less</Text>
+            <Ionicons name="chevron-up" size={14} color={theme.textMuted} />
           </Pressable>
         ) : null}
       </ScrollView>
@@ -204,17 +215,20 @@ export function LiveShopDealsShortcut({
   dealCount: number;
   onPress: () => void;
 }) {
+  const { currentTheme: theme } = useAppTheme();
   if (dealCount <= 0) return null;
   return (
+    <CreatorHubGlassSurface borderRadius={borderRadius.xl} style={styles.shopShortcutOuterShell}>
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.shopShortcutOuter, pressed && styles.shopShortcutPressed]}
+      style={({ pressed }) => [
+        styles.shopShortcutOuter,
+        { borderColor: theme.border },
+        pressed && styles.shopShortcutPressed,
+      ]}
       accessibilityRole="button"
       accessibilityLabel={`Shop live deals, ${dealCount} streams`}
     >
-      <View style={styles.shopShortcutGlass} pointerEvents="none">
-        <CreatorHubGlassBackdrop borderRadius={borderRadius.xl} blurIntensity={40} />
-      </View>
       <LinearGradient
         colors={['rgba(251,191,36,0.12)', 'rgba(251,191,36,0.02)', 'transparent']}
         start={{ x: 0, y: 0 }}
@@ -227,14 +241,15 @@ export function LiveShopDealsShortcut({
           <Ionicons name="bag-handle" size={18} color={colors.primary.gold} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.shopShortcutTitle}>Shop Live deals</Text>
-          <Text style={styles.shopShortcutSub}>
+          <Text style={[styles.shopShortcutTitle, { color: theme.text }]}>Shop Live deals</Text>
+          <Text style={[styles.shopShortcutSub, { color: theme.textMuted }]}>
             {dealCount} selling now · jump to deals
           </Text>
         </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.dark.textMuted} />
+        <Ionicons name="chevron-forward" size={18} color={theme.textMuted} />
       </View>
     </Pressable>
+    </CreatorHubGlassSurface>
   );
 }
 
@@ -252,13 +267,17 @@ export function HubTrendingCard({
   const avatarUri = safeMediaUri(stream.host.avatarUrl);
 
   return (
+    <AppThemedCardShell
+      borderRadius={borderRadius.lg}
+      style={{ width: TREND_COL_W, height: posterHeight }}
+    >
     <Pressable
       onPress={onPress}
       style={[
         styles.trendCard,
         {
-          width: TREND_COL_W,
-          height: posterHeight,
+          width: '100%',
+          height: '100%',
           borderColor: modeAccentBorder(stream.liveType),
         },
       ]}
@@ -306,6 +325,7 @@ export function HubTrendingCard({
         </View>
       </View>
     </Pressable>
+    </AppThemedCardShell>
   );
 }
 
@@ -316,6 +336,7 @@ export function HubShopLiveCard({ stream, onPress }: { stream: LiveHubStream; on
   const thumbUri = safeMediaUri(stream.thumbnailUrl);
 
   return (
+    <AppThemedCardShell borderRadius={borderRadius.lg} style={styles.shopCardShell}>
     <Pressable style={styles.shopCard} onPress={onPress} accessibilityRole="button">
       {thumbUri ? (
         <Image
@@ -361,6 +382,7 @@ export function HubShopLiveCard({ stream, onPress }: { stream: LiveHubStream; on
         )}
       </View>
     </Pressable>
+    </AppThemedCardShell>
   );
 }
 
@@ -388,10 +410,8 @@ export function HubUpcomingSessionCard({
   const timeStr = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
   return (
+    <AppThemedCardShell borderRadius={borderRadius.xl} style={styles.upRailCardShell}>
     <View style={styles.upRailCard}>
-      <View style={styles.upRailGlass} pointerEvents="none">
-        <CreatorHubGlassBackdrop borderRadius={borderRadius.xl} blurIntensity={34} />
-      </View>
       <View style={styles.upRailInner}>
         <Pressable
           style={styles.upRailTapTarget}
@@ -426,6 +446,7 @@ export function HubUpcomingSessionCard({
         </Pressable>
       </View>
     </View>
+    </AppThemedCardShell>
   );
 }
 
@@ -438,6 +459,7 @@ export function HubCircleLiveCard({ stream, onPress }: { stream: LiveHubStream; 
   const thumbUri = safeMediaUri(stream.thumbnailUrl);
 
   return (
+    <AppThemedCardShell borderRadius={borderRadius.lg} style={styles.circleCardShell}>
     <Pressable style={styles.circleCard} onPress={onPress}>
       {thumbUri ? (
         <Image
@@ -469,26 +491,30 @@ export function HubCircleLiveCard({ stream, onPress }: { stream: LiveHubStream; 
         </Text>
       </View>
     </Pressable>
+    </AppThemedCardShell>
   );
 }
 
 export function StartLivePromoCard({ onGoLive }: { onGoLive: () => void }) {
+  const { currentTheme: theme } = useAppTheme();
   return (
+    <AppThemedCardShell borderRadius={borderRadius.xl} style={styles.promoCardShell}>
     <LinearGradient
-      colors={['rgba(88,28,135,0.45)', 'rgba(15,23,42,0.94)', 'rgba(34,211,238,0.18)']}
+      colors={[theme.gradientStart, theme.card, `${theme.accent}30`]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
-      style={styles.promoCard}
+      style={[styles.promoCard, { borderColor: theme.border }]}
     >
-      <Text style={styles.promoTitle}>Create Something Live</Text>
-      <Text style={styles.promoSub}>
+      <Text style={[styles.promoTitle, { color: theme.text }]}>Create Something Live</Text>
+      <Text style={[styles.promoSub, { color: theme.textMuted }]}>
         Stream, teach, sell, or build your community — all in one trusted space.
       </Text>
-      <Pressable onPress={onGoLive} style={styles.promoCta} accessibilityRole="button">
-        <Ionicons name="videocam" size={18} color={colors.dark.bg} />
-        <Text style={styles.promoCtaTxt}>Go Live</Text>
+      <Pressable onPress={onGoLive} style={[styles.promoCta, { backgroundColor: theme.primary }]} accessibilityRole="button">
+        <Ionicons name="videocam" size={18} color={theme.textInverse} />
+        <Text style={[styles.promoCtaTxt, { color: theme.textInverse }]}>Go Live</Text>
       </Pressable>
     </LinearGradient>
+    </AppThemedCardShell>
   );
 }
 
@@ -572,11 +598,13 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
 
-  shopShortcutOuter: {
-    flexGrow: 0,
+  shopShortcutOuterShell: {
     marginHorizontal: layout.screenPadding,
     marginTop: spacing.sm,
     marginBottom: spacing.xs,
+  },
+  shopShortcutOuter: {
+    flexGrow: 0,
     borderRadius: borderRadius.xl,
     overflow: 'hidden',
     borderWidth: 1,
@@ -644,10 +672,14 @@ const styles = StyleSheet.create({
   trendAv: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)' },
   trendHostName: { flex: 1, ...typography.caption, color: colors.dark.textSecondary, fontWeight: '600' },
 
-  shopCard: {
+  shopCardShell: {
     width: 220,
     height: 260,
     marginRight: spacing.md,
+  },
+  shopCard: {
+    width: '100%',
+    height: '100%',
     borderRadius: borderRadius['2xl'],
     overflow: 'hidden',
     borderWidth: 1,
@@ -712,6 +744,10 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 
+  upRailCardShell: {
+    width: 292,
+    marginRight: spacing.md,
+  },
   upRailCard: {
     width: 300,
     marginRight: spacing.md,
@@ -783,6 +819,10 @@ const styles = StyleSheet.create({
   },
   upRailBtnTxt: { ...typography.button, fontSize: 11, color: pulseverse.electric, textAlign: 'center' },
 
+  circleCardShell: {
+    width: 168,
+    marginRight: spacing.md,
+  },
   circleCard: {
     width: 260,
     height: 148,
@@ -820,14 +860,16 @@ const styles = StyleSheet.create({
   circleTitle: { ...typography.h3, fontSize: 14, color: '#FFF' },
   circleHost: { ...typography.caption, color: colors.dark.textSecondary, marginTop: 4 },
 
-  promoCard: {
+  promoCardShell: {
     marginHorizontal: layout.screenPadding,
+    marginBottom: spacing.xl,
+  },
+  promoCard: {
     paddingVertical: spacing.lg,
     paddingHorizontal: spacing.lg,
     borderRadius: borderRadius['2xl'],
     borderWidth: 1,
     borderColor: 'rgba(167,139,250,0.22)',
-    marginBottom: spacing.xl,
   },
   promoTitle: { ...typography.h3, fontSize: 17, fontWeight: '800', color: colors.dark.text, letterSpacing: -0.3 },
   promoSub: { ...typography.body, color: colors.dark.textMuted, marginTop: spacing.sm, lineHeight: 22 },

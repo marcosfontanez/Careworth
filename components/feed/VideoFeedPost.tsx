@@ -1,9 +1,9 @@
 import React, { useState, useCallback, useRef, useEffect, useMemo, memo } from 'react';
 import {
-  View, Text, StyleSheet, Dimensions, TouchableOpacity, Platform,
-  Pressable, ActivityIndicator, ScrollView,
+  View, Text, StyleSheet, Dimensions, Platform,
+  ActivityIndicator, ScrollView,
 } from 'react-native';
-import { GestureDetector, Gesture } from 'react-native-gesture-handler';
+import { GestureDetector, Gesture, Pressable, TouchableOpacity } from 'react-native-gesture-handler';
 import { runOnJS } from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,6 +13,8 @@ import { HeartBurst } from '@/components/ui/SuccessAnimation';
 import { SponsoredBadge } from './SponsoredBadge';
 import { FeedActionRail } from './FeedActionRail';
 import { FeedOriginalSound } from './FeedOriginalSound';
+import { FeedAttachedSoundRail } from './FeedAttachedSoundRail';
+import { postHasAttachedSound } from '@/lib/postSound/types';
 import { formatCount } from '@/utils/format';
 import { colors, typography, borderRadius, spacing } from '@/theme';
 import { pulseColors, pulseRadius } from '@/lib/theme/pulseTheme';
@@ -46,6 +48,10 @@ import { DuetParentPreview } from '@/components/feed/DuetParentPreview';
 import { openWebUrlSafely } from '@/lib/safeExternalLink';
 import { SendCreatorGiftTray } from '@/components/shop/SendCreatorGiftTray';
 import { resolveFeedGradeLookId, tintForLook, type VideoLookId } from '@/lib/videoFilters';
+import { useFeedChromeCollapsed } from '@/hooks/useFeedChromeCollapsed';
+import { useFeedScrollMotionPause } from '@/hooks/useFeedScrollMotionPause';
+import { useRenderCountDebug } from '@/hooks/useRenderCountDebug';
+import { perfDebugSetActiveFeedVideos } from '@/lib/perf/performanceDebug';
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 const SCRUB_HIT_SLOP = 24;
@@ -160,13 +166,52 @@ function FeedOverlayText({
   );
 }
 
+/** Full photo visible in feed — blurred fill behind letterboxed foreground. */
+function FeedImageHero({
+  uri,
+  pageHeight,
+  gradeTint,
+}: {
+  uri: string;
+  pageHeight: number;
+  gradeTint?: string | null;
+}) {
+  return (
+    <View style={styles.bg}>
+      <Image
+        source={{ uri }}
+        style={StyleSheet.absoluteFillObject}
+        contentFit="cover"
+        blurRadius={Platform.OS === 'web' ? 0 : 24}
+        {...pulseImageFeedHeroProps}
+      />
+      <View style={styles.imageLetterboxDim} pointerEvents="none" />
+      <Image
+        source={{ uri }}
+        style={{ width: SCREEN_W, height: pageHeight }}
+        contentFit="contain"
+        {...pulseImageFeedHeroProps}
+      />
+      {gradeTint ? (
+        <View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFillObject, { backgroundColor: gradeTint, zIndex: 2 }]}
+        />
+      ) : null}
+    </View>
+  );
+}
+
 function VideoFeedPostInner({
   post, viewportHeight, isActive, isLiked, isSaved, isFollowing,
   onLike, onComment, onSave, onShare, onFollow, onProfile,
   onCommunity, onHashtag, onReport, onLongPress, onOpenCreatorVideos,
   videoSurfaceEpoch = 0,
 }: Props) {
+  useRenderCountDebug('video-post', post.id);
+  const pauseBorderMotion = useFeedScrollMotionPause(isActive);
   const router = useRouter();
+  const feedChromeCollapsed = useFeedChromeCollapsed();
   usePostCoverAbImpression(post, isActive);
   const pageH = viewportHeight ?? SCREEN_H;
   /** Tab feed cells are shorter than full window; smaller `bottom` insets keep chrome near the cell bottom. */
@@ -216,6 +261,14 @@ function VideoFeedPostInner({
   const pauseTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const videoUri = post.mediaUrl?.trim() ?? '';
   const hasVideo = post.type === 'video' && videoUri.length > 0;
+  useEffect(() => {
+    if (!isActive || !hasVideo) return;
+    perfDebugSetActiveFeedVideos(1);
+    return () => perfDebugSetActiveFeedVideos(0);
+  }, [isActive, hasVideo, post.id]);
+  const hasImageMedia =
+    post.type === 'image' &&
+    (Boolean(post.mediaUrl?.trim()) || (post.additionalMedia?.some((u) => u?.trim()) ?? false));
   const mediaCombineFailed =
     Boolean(user?.id && user.id === post.creatorId) &&
     (post.mediaProcessingStatus ?? '').trim().toLowerCase() === 'failed';
@@ -255,14 +308,18 @@ function VideoFeedPostInner({
 
   const duetParentId = post.duetParentId?.trim() ?? '';
   const soundSourceId = post.soundSourcePostId?.trim() ?? '';
+  const hasAttachedSound = postHasAttachedSound(post);
   const { data: fetchedSoundSource } = usePost(soundSourceId, {
-    enabled: Boolean(hasVideo && soundSourceId && !post.soundSourceMediaUrl?.trim()),
+    enabled: Boolean((hasVideo || hasImageMedia) && soundSourceId && !post.soundSourceMediaUrl?.trim()),
   });
   const attributedSoundUri =
     (post.soundSourceMediaUrl?.trim() || fetchedSoundSource?.mediaUrl?.trim()) || '';
   const canUseSecondarySoundPlayer = Platform.OS !== 'web';
   const playAttributedOverlay =
-    hasVideo && Boolean(soundSourceId) && Boolean(attributedSoundUri) && canUseSecondarySoundPlayer;
+    (hasVideo || hasImageMedia) &&
+    Boolean(attributedSoundUri) &&
+    canUseSecondarySoundPlayer &&
+    (hasVideo ? Boolean(soundSourceId) : true);
 
   const [attributedSoundFailed, setAttributedSoundFailed] = useState(false);
   useEffect(() => {
@@ -270,6 +327,17 @@ function VideoFeedPostInner({
   }, [attributedSoundUri, soundSourceId, post.id]);
 
   const useAttributedSoundPip = playAttributedOverlay && !attributedSoundFailed;
+
+  const soundTrimStartSec =
+    post.postSoundStartMs != null && Number.isFinite(post.postSoundStartMs)
+      ? post.postSoundStartMs / 1000
+      : 0;
+  const soundTrimEndSec =
+    post.postSoundDurationMs != null &&
+    Number.isFinite(post.postSoundDurationMs) &&
+    post.postSoundDurationMs > 0
+      ? soundTrimStartSec + post.postSoundDurationMs / 1000
+      : null;
 
   const [speedUp, setSpeedUp] = useState(false);
 
@@ -326,59 +394,193 @@ function VideoFeedPostInner({
     () =>
       Gesture.Pan()
         .enabled(Boolean(onOpenCreatorVideos && hasVideo && !post.isAnonymous))
-        /** Prefer vertical feed paging unless the user clearly drags left. */
-        .failOffsetY([-72, 72])
-        .activeOffsetX(-10)
+        /** Left swipe only — coordinate with vertical feed paging via native scroll. */
+        .activeOffsetX(-14)
+        .failOffsetX(24)
+        .failOffsetY([-22, 22])
         .maxPointers(1)
         .onEnd((e) => {
           'worklet';
           const { translationX, translationY, velocityX } = e;
-          const horizontalIntent =
-            Math.abs(translationY) <= Math.abs(translationX) * 0.9;
-          const farEnough = translationX <= -44;
-          const fastFlick = velocityX <= -320 && translationX <= -22;
-          if (!horizontalIntent) return;
+          if (translationX >= -4) return;
+          const absX = Math.abs(translationX);
+          const absY = Math.abs(translationY);
+          if (absY > absX * 1.05) return;
+          const farEnough = translationX <= -22;
+          const fastFlick = velocityX <= -180 && translationX <= -12;
           if (!farEnough && !fastFlick) return;
           runOnJS(fireOpenCreatorVideos)();
         }),
     [onOpenCreatorVideos, hasVideo, post.isAnonymous, fireOpenCreatorVideos],
   );
 
-  const body = (
-    <Pressable
-      style={[styles.container, { height: pageH }]}
-      onPress={handleTap}
-      onLongPress={(evt) => {
-        const handled = hasVideo ? handleLongPressRight(evt) : false;
-        if (!handled) {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-          onLongPress?.();
-        }
-      }}
-      accessibilityLabel={
-        post.caption
-          ? `${post.type === 'video' ? 'Video' : 'Post'}: ${post.caption.slice(0, 80)}`
-          : post.type === 'video'
-            ? 'Video post'
-            : 'Post'
-      }
-      onPressOut={handlePressOut}
-      delayLongPress={400}
-    >
-      {duetParentId ? (
-        <DuetParentPreview
-          parentPostId={duetParentId}
-          pageHeight={pageH}
-          layoutMode={post.duetLayoutMode ?? 'strip'}
-          enablePlayback={hasVideo && isActive}
-          paused={paused}
-          isActive={isActive}
-          referenceMuted
-          playbackRate={speedUp ? 2 : 1}
-        />
-      ) : null}
+  const creatorSwipeGesture = useMemo(
+    () => Gesture.Simultaneous(swipeOpenCreatorGrid, Gesture.Native()),
+    [swipeOpenCreatorGrid],
+  );
 
-      {post.evidenceUrl?.trim() ? (
+  const body = (
+    <View style={[styles.container, { height: pageH }]}>
+      <Pressable
+        style={StyleSheet.absoluteFillObject}
+        onPress={handleTap}
+        onLongPress={(evt) => {
+          const handled = hasVideo ? handleLongPressRight(evt) : false;
+          if (!handled) {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+            onLongPress?.();
+          }
+        }}
+        accessibilityLabel={
+          post.caption
+            ? `${post.type === 'video' ? 'Video' : 'Post'}: ${post.caption.slice(0, 80)}`
+            : post.type === 'video'
+              ? 'Video post'
+              : 'Post'
+        }
+        onPressOut={handlePressOut}
+        delayLongPress={400}
+      >
+        {duetParentId ? (
+          <DuetParentPreview
+            parentPostId={duetParentId}
+            pageHeight={pageH}
+            layoutMode={post.duetLayoutMode ?? 'strip'}
+            enablePlayback={hasVideo && isActive}
+            paused={paused}
+            isActive={isActive}
+            referenceMuted
+            playbackRate={speedUp ? 2 : 1}
+          />
+        ) : null}
+
+        {hasVideo ? (
+          <>
+            <FeedVideoPlayer
+              key={`${videoUri}|${isActive ? videoSurfaceEpoch : 0}`}
+              uri={videoUri}
+              paused={paused}
+              isActive={isActive}
+              muteEmbeddedAudio={useAttributedSoundPip}
+              speedUp={speedUp}
+              progressBarBottom={chromeBottom.progress}
+              lookId={gradeLookId}
+              showProgressBar={!feedChromeCollapsed}
+            />
+            {useAttributedSoundPip ? (
+              <FeedAttributedSoundPlayer
+                publicUri={attributedSoundUri}
+                active={isActive}
+                paused={paused}
+                speedUp={speedUp}
+                trimStartSec={soundTrimStartSec}
+                trimEndSec={soundTrimEndSec}
+                onFailed={() => setAttributedSoundFailed(true)}
+              />
+            ) : null}
+            {mediaCombineFailed && !feedChromeCollapsed ? (
+              <View
+                style={[styles.mediaProcessingFailedBanner, { top: tabFeedEmbedded ? 40 : 52 }]}
+                pointerEvents="none"
+                accessibilityRole="alert"
+                accessibilityLabel="Video processing failed; only you can see this post. Your original clip is showing."
+              >
+                <Text style={styles.mediaProcessingFailedText}>
+                  Processing failed — only you can see this. Your original video is showing while the edit didn’t finish. Repost to try again, or remove this from your profile.
+                </Text>
+              </View>
+            ) : null}
+            {post.videoOverlayText?.trim() && !feedChromeCollapsed ? (
+              <FeedOverlayText
+                text={post.videoOverlayText}
+                style={post.videoOverlayStyle ?? DEFAULT_OVERLAY_STYLE}
+                pageWidth={SCREEN_W}
+                pageHeight={pageH}
+                fallbackBottom={chromeBottom.content + 220}
+              />
+            ) : null}
+          </>
+        ) : showImageCarousel ? (
+          <View style={styles.bg}>
+            <ScrollView
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              onMomentumScrollEnd={(e) => {
+                const x = e.nativeEvent.contentOffset.x;
+                setCarouselIndex(Math.round(x / SCREEN_W));
+              }}
+            >
+              {carouselUrls.map((uri) => (
+                <View key={uri} style={{ width: SCREEN_W, height: pageH }}>
+                  <FeedImageHero uri={uri} pageHeight={pageH} gradeTint={feedGradeTint} />
+                </View>
+              ))}
+            </ScrollView>
+            {!feedChromeCollapsed ? (
+              <View style={styles.carouselDots} pointerEvents="none">
+                {carouselUrls.map((_, i) => (
+                  <View
+                    key={`dot-${i}`}
+                    style={[styles.carouselDot, i === carouselIndex && styles.carouselDotActive]}
+                  />
+                ))}
+              </View>
+            ) : null}
+            {post.videoOverlayText?.trim() && !feedChromeCollapsed ? (
+              <FeedOverlayText
+                text={post.videoOverlayText}
+                style={post.videoOverlayStyle ?? DEFAULT_OVERLAY_STYLE}
+                pageWidth={SCREEN_W}
+                pageHeight={pageH}
+                fallbackBottom={chromeBottom.content + 220}
+              />
+            ) : null}
+          </View>
+        ) : posterUri || (post.type === 'image' && post.mediaUrl) ? (
+          <FeedImageHero uri={posterUri || post.mediaUrl!} pageHeight={pageH} gradeTint={feedGradeTint} />
+        ) : (
+          <View style={[styles.bg, styles.textBg]}>
+            {post.type === 'video' && !videoUri ? (
+              <Text style={styles.videoMissingHint}>Video link missing — re-upload from Create, or check Storage (post-media) is public.</Text>
+            ) : null}
+            <CaptionWithMentions text={feedCaption} style={styles.textPostCaption} />
+          </View>
+        )}
+
+        {!hasVideo && useAttributedSoundPip ? (
+          <FeedAttributedSoundPlayer
+            publicUri={attributedSoundUri}
+            active={isActive}
+            paused={paused}
+            speedUp={false}
+            trimStartSec={soundTrimStartSec}
+            trimEndSec={soundTrimEndSec}
+            onFailed={() => setAttributedSoundFailed(true)}
+          />
+        ) : null}
+
+        {!feedChromeCollapsed ? (
+          <>
+            <GradientOverlay position="top" intensity="light" />
+            <LinearGradient
+              colors={['transparent', 'rgba(7,17,31,0.42)', 'rgba(7,17,31,0.78)']}
+              style={styles.bottomReadabilityVeil}
+              pointerEvents="none"
+            />
+            <GradientOverlay position="bottom" intensity="medium" />
+          </>
+        ) : null}
+
+        {post.type === 'confession' && (
+          <View style={[styles.bg, styles.confessionBg]}>
+            <Ionicons name="eye-off" size={40} color="rgba(255,255,255,0.15)" />
+          </View>
+        )}
+      </Pressable>
+
+      {post.evidenceUrl?.trim() && !feedChromeCollapsed ? (
         <TouchableOpacity
           style={styles.evidencePill}
           activeOpacity={0.85}
@@ -395,137 +597,7 @@ function VideoFeedPostInner({
         </TouchableOpacity>
       ) : null}
 
-      {hasVideo ? (
-        <>
-          <FeedVideoPlayer
-            key={`${videoUri}|${isActive ? videoSurfaceEpoch : 0}`}
-            uri={videoUri}
-            paused={paused}
-            isActive={isActive}
-            muteEmbeddedAudio={useAttributedSoundPip}
-            speedUp={speedUp}
-            progressBarBottom={chromeBottom.progress}
-            lookId={gradeLookId}
-          />
-          {useAttributedSoundPip ? (
-            <FeedAttributedSoundPlayer
-              publicUri={attributedSoundUri}
-              active={isActive}
-              paused={paused}
-              speedUp={speedUp}
-              onFailed={() => setAttributedSoundFailed(true)}
-            />
-          ) : null}
-          {mediaCombineFailed ? (
-            <View
-              style={[styles.mediaProcessingFailedBanner, { top: tabFeedEmbedded ? 40 : 52 }]}
-              pointerEvents="none"
-              accessibilityRole="alert"
-              accessibilityLabel="Video processing failed; only you can see this post. Your original clip is showing."
-            >
-              <Text style={styles.mediaProcessingFailedText}>
-                Processing failed — only you can see this. Your original video is showing while the edit didn’t finish. Repost to try again, or remove this from your profile.
-              </Text>
-            </View>
-          ) : null}
-          {post.videoOverlayText?.trim() ? (
-            <FeedOverlayText
-              text={post.videoOverlayText}
-              style={post.videoOverlayStyle ?? DEFAULT_OVERLAY_STYLE}
-              pageWidth={SCREEN_W}
-              pageHeight={pageH}
-              fallbackBottom={chromeBottom.content + 220}
-            />
-          ) : null}
-        </>
-      ) : showImageCarousel ? (
-        <View style={styles.bg}>
-          <ScrollView
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            onMomentumScrollEnd={(e) => {
-              const x = e.nativeEvent.contentOffset.x;
-              setCarouselIndex(Math.round(x / SCREEN_W));
-            }}
-          >
-            {carouselUrls.map((uri) => (
-              <Image
-                key={uri}
-                source={{ uri }}
-                style={{ width: SCREEN_W, height: pageH }}
-                contentFit="cover"
-                {...pulseImageFeedHeroProps}
-              />
-            ))}
-          </ScrollView>
-          {feedGradeTint ? (
-            <View
-              pointerEvents="none"
-              style={[StyleSheet.absoluteFillObject, { backgroundColor: feedGradeTint, zIndex: 2 }]}
-            />
-          ) : null}
-          <View style={styles.carouselDots} pointerEvents="none">
-            {carouselUrls.map((_, i) => (
-              <View
-                key={`dot-${i}`}
-                style={[styles.carouselDot, i === carouselIndex && styles.carouselDotActive]}
-              />
-            ))}
-          </View>
-          {post.videoOverlayText?.trim() ? (
-            <FeedOverlayText
-              text={post.videoOverlayText}
-              style={post.videoOverlayStyle ?? DEFAULT_OVERLAY_STYLE}
-              pageWidth={SCREEN_W}
-              pageHeight={pageH}
-              fallbackBottom={chromeBottom.content + 220}
-            />
-          ) : null}
-        </View>
-      ) : posterUri || (post.type === 'image' && post.mediaUrl) ? (
-        <View style={styles.bg}>
-          <Image
-            source={{ uri: posterUri || post.mediaUrl }}
-            style={StyleSheet.absoluteFillObject}
-            contentFit="cover"
-            {...pulseImageFeedHeroProps}
-          />
-          {feedGradeTint ? (
-            <View
-              pointerEvents="none"
-              style={[StyleSheet.absoluteFillObject, { backgroundColor: feedGradeTint, zIndex: 2 }]}
-            />
-          ) : null}
-          {post.videoOverlayText?.trim() ? (
-            <FeedOverlayText
-              text={post.videoOverlayText}
-              style={post.videoOverlayStyle ?? DEFAULT_OVERLAY_STYLE}
-              pageWidth={SCREEN_W}
-              pageHeight={pageH}
-              fallbackBottom={chromeBottom.content + 220}
-            />
-          ) : null}
-        </View>
-      ) : (
-        <View style={[styles.bg, styles.textBg]}>
-          {post.type === 'video' && !videoUri ? (
-            <Text style={styles.videoMissingHint}>Video link missing — re-upload from Create, or check Storage (post-media) is public.</Text>
-          ) : null}
-          <CaptionWithMentions text={feedCaption} style={styles.textPostCaption} />
-        </View>
-      )}
-
       <HeartBurst visible={showHeart} />
-
-      <GradientOverlay position="top" intensity="light" />
-      <LinearGradient
-        colors={['transparent', 'rgba(7,17,31,0.42)', 'rgba(7,17,31,0.78)']}
-        style={styles.bottomReadabilityVeil}
-        pointerEvents="none"
-      />
-      <GradientOverlay position="bottom" intensity="medium" />
 
       <FeedActionRail
         post={post}
@@ -541,11 +613,18 @@ function VideoFeedPostInner({
         onProfile={onProfile}
         onGift={canOpenFeedGift ? () => setCreatorGiftOpen(true) : undefined}
         onReport={onReport}
+        borderMotionActive={isActive}
+        pauseBorderMotion={pauseBorderMotion}
         videoSoundSlot={
-          hasVideo ? <FeedOriginalSound post={post} isSoundCellActive={isActive} /> : undefined
+          hasVideo ? (
+            <FeedOriginalSound post={post} isSoundCellActive={isActive} />
+          ) : hasAttachedSound ? (
+            <FeedAttachedSoundRail post={post} isActive={isActive} />
+          ) : undefined
         }
       />
 
+      {!feedChromeCollapsed ? (
       <View style={[styles.content, { bottom: chromeBottom.content }]}>
         {sponsoredDeliveryEnabled && post.isSponsored && post.sponsorInfo && (
           <SponsoredBadge sponsor={post.sponsorInfo} />
@@ -675,10 +754,11 @@ function VideoFeedPostInner({
           </Text>
         </View>
       </View>
+      ) : null}
 
       {/* Pause icon overlay */}
       {hasVideo && showPauseIcon && (
-        <View style={styles.pauseOverlay}>
+        <View style={styles.pauseOverlay} pointerEvents="none">
           <View style={styles.pauseCircle}>
             <Ionicons name={localPaused ? 'play' : 'pause'} size={36} color={colors.onVideo.primary} />
           </View>
@@ -687,20 +767,14 @@ function VideoFeedPostInner({
 
       {/* 2x speed indicator */}
       {speedUp && (
-        <View style={styles.speedOverlay}>
+        <View style={styles.speedOverlay} pointerEvents="none">
           <View style={styles.speedBadge}>
             <Ionicons name="speedometer" size={16} color={colors.onVideo.primary} />
             <Text style={styles.speedText}>2x</Text>
           </View>
         </View>
       )}
-
-      {post.type === 'confession' && (
-        <View style={[styles.bg, styles.confessionBg]}>
-          <Ionicons name="eye-off" size={40} color="rgba(255,255,255,0.15)" />
-        </View>
-      )}
-    </Pressable>
+    </View>
   );
 
   const creatorGiftTray =
@@ -720,7 +794,7 @@ function VideoFeedPostInner({
   if (onOpenCreatorVideos && hasVideo && !post.isAnonymous) {
     return (
       <>
-        <GestureDetector gesture={swipeOpenCreatorGrid}>
+        <GestureDetector gesture={creatorSwipeGesture}>
           <View style={{ width: SCREEN_W, height: pageH }} collapsable={false}>
             {body}
           </View>
@@ -858,12 +932,16 @@ function FeedAttributedSoundPlayer({
   active,
   paused,
   speedUp,
+  trimStartSec = 0,
+  trimEndSec = null,
   onFailed,
 }: {
   publicUri: string;
   active: boolean;
   paused: boolean;
   speedUp: boolean;
+  trimStartSec?: number;
+  trimEndSec?: number | null;
   onFailed: () => void;
 }) {
   const [fallbackUri, setFallbackUri] = useState<string | null>(null);
@@ -877,13 +955,15 @@ function FeedAttributedSoundPlayer({
   }, [publicUri]);
 
   const resolvedUri = fallbackUri ?? publicUri;
+  const useTrimWindow =
+    trimEndSec != null && Number.isFinite(trimEndSec) && trimEndSec > trimStartSec + 0.1;
   const source = useMemo(
     () => ({ uri: resolvedUri, contentType: 'auto' as const }),
     [resolvedUri],
   );
 
   const player = useVideoPlayer(source, (p: any) => {
-    p.loop = true;
+    p.loop = !useTrimWindow;
   });
 
   useEventListener(player, 'statusChange', ({ status, error }) => {
@@ -912,11 +992,11 @@ function FeedAttributedSoundPlayer({
   useEffect(() => {
     if (!player) return;
     try {
-      player.playbackRate = speedUp ? 2.0 : 1.0;
+      player.loop = !useTrimWindow;
     } catch {
       /* noop */
     }
-  }, [speedUp, player]);
+  }, [player, useTrimWindow]);
 
   useEffect(() => {
     if (!player) return;
@@ -932,6 +1012,9 @@ function FeedAttributedSoundPlayer({
     try {
       player.muted = false;
       player.volume = 1;
+      if (useTrimWindow) {
+        player.currentTime = trimStartSec;
+      }
       if (paused) {
         player.pause();
       } else {
@@ -940,7 +1023,23 @@ function FeedAttributedSoundPlayer({
     } catch {
       /* noop */
     }
-  }, [player, active, paused]);
+  }, [player, active, paused, useTrimWindow, trimStartSec]);
+
+  useEffect(() => {
+    if (!player || !active || paused || !useTrimWindow || trimEndSec == null) return;
+    const timer = setInterval(() => {
+      try {
+        const t = player.currentTime ?? 0;
+        if (t >= trimEndSec - 0.05) {
+          player.currentTime = trimStartSec;
+          if (!paused) player.play();
+        }
+      } catch {
+        /* noop */
+      }
+    }, 120);
+    return () => clearInterval(timer);
+  }, [player, active, paused, useTrimWindow, trimStartSec, trimEndSec]);
 
   return (
     <View
@@ -961,7 +1060,7 @@ function FeedAttributedSoundPlayer({
 
 function FeedVideoPlayer({
   uri, paused, isActive, muteEmbeddedAudio = false, speedUp = false, progressBarBottom = 82,
-  lookId,
+  lookId, showProgressBar = true,
 }: {
   uri: string;
   paused: boolean;
@@ -972,6 +1071,7 @@ function FeedVideoPlayer({
   progressBarBottom?: number;
   /** Composer color grade — read-side tint overlay (migration 162). */
   lookId?: VideoLookId;
+  showProgressBar?: boolean;
 }) {
   const gradeTint = lookId ? tintForLook(lookId) : null;
   const [fallbackUri, setFallbackUri] = useState<string | null>(null);
@@ -1125,6 +1225,7 @@ function FeedVideoPlayer({
         </View>
       )}
 
+      {showProgressBar ? (
       <View
         ref={barRef}
         style={[
@@ -1158,6 +1259,7 @@ function FeedVideoPlayer({
           )}
         </View>
       </View>
+      ) : null}
     </View>
   );
 }
@@ -1209,6 +1311,10 @@ const styles = StyleSheet.create({
   },
   bg: {
     ...StyleSheet.absoluteFillObject,
+  },
+  imageLetterboxDim: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(7, 17, 31, 0.55)',
   },
   textBg: {
     backgroundColor: colors.dark.bg,
@@ -1357,7 +1463,8 @@ const styles = StyleSheet.create({
     bottom: 88,
     left: 14,
     right: 76,
-    zIndex: 5,
+    zIndex: 12,
+    elevation: 12,
   },
   identityBlock: {
     marginBottom: 4,

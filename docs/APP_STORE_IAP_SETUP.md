@@ -18,6 +18,18 @@ Create each as **Consumable** in App Store Connect:
 
 Until a product exists and is **Ready to Submit** / available in sandbox, the app shows “not available from the App Store” for that pack.
 
+## Borders (Non-Consumable)
+
+Create each as **Non-Consumable** in App Store Connect ($4.99 premium tier unless noted):
+
+| Catalog slug | Product ID (iOS) | Notes |
+|--------------|------------------|-------|
+| `border-class-of-2026` | `com.pulseverse.border.class_of_2026.ios` | June 2026 flagship — retires **June 30, 2026** 11:59 PM Eastern |
+| `border-shark-week-2026` | `com.pulseverse.border.shark_week_2026.ios` | **July 2026 premium flagship** — live from **July 1, 2026** |
+| `border-world-chocolate-day-2026-charity` | `com.pulseverse.border.world_chocolate_day_2026.ios` | **July 2026 charity** ($1.99 → [No Kid Hungry](https://www.nokidhungry.org/)) |
+
+Also in catalog (charity / seasonal): `border-pride-month-2026`, `border-juneteenth-2026-charity` — see `shop_items.store_product_id_ios` in Supabase.
+
 ## Backend (required for credits after payment)
 
 1. **Supabase → Edge Functions → Secrets**

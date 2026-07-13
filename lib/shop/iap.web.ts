@@ -2,6 +2,10 @@
  * Web stub — do not import react-native-iap (pulls react-native-nitro-modules; breaks Metro web).
  */
 import { Platform } from 'react-native';
+import {
+  nativeStorePurchasesOnlyMessage,
+  restorePurchasesUnavailableMessage,
+} from '@/lib/platformStoreCopy';
 
 export type PurchasePlatform = 'ios' | 'android';
 
@@ -45,7 +49,7 @@ export type IapPurchaseStage =
   | 'pending';
 
 export async function initIapConnection(): Promise<{ ok: true } | { ok: false; message: string }> {
-  return { ok: false, message: 'Store purchases are only available on the iOS/Android app build.' };
+  return { ok: false, message: nativeStorePurchasesOnlyMessage() };
 }
 
 export async function endIapConnection(): Promise<void> {}
@@ -69,7 +73,7 @@ export async function purchaseSku(_params: {
 export async function restorePurchasesFromStore(): Promise<
   { ok: true; purchases: { productId: string; purchaseToken?: string | null }[] } | { ok: false; message: string }
 > {
-  return { ok: false, message: 'Restore purchases is only available in the iOS/Android app.' };
+  return { ok: false, message: restorePurchasesUnavailableMessage() };
 }
 
 export async function getIosReceiptBase64(): Promise<string | null> {
@@ -79,7 +83,7 @@ export async function getIosReceiptBase64(): Promise<string | null> {
 export async function prefetchStoreProducts(
   _skus?: string[],
 ): Promise<PrefetchStoreProductsResult> {
-  return { ok: false, message: 'Store product prefetch is only available in the iOS/Android app.' };
+  return { ok: false, message: nativeStorePurchasesOnlyMessage() };
 }
 
 export async function listAllPendingStorePurchasesAggressive(): Promise<

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 
-const MIN_INTERVAL_MS = 420;
-const BURST_WINDOW_MS = 2000;
-const MAX_BURST = 8;
-const MAX_ACTIVE_BURSTS = 14;
+const VISUAL_MIN_INTERVAL_MS = 140;
+const VISUAL_BURST_WINDOW_MS = 2000;
+const VISUAL_MAX_BURST = 10;
+const MAX_ACTIVE_BURSTS = 16;
 const COMBO_IDLE_MS = 650;
 
 export type PulseTapVariant = 'heart' | 'pulse' | 'spark';
@@ -17,22 +17,29 @@ export type PulseTapBurst = {
 
 const VARIANTS: PulseTapVariant[] = ['heart', 'pulse', 'spark'];
 
+type Options = {
+  /** Fired once per accepted tap — wire to `useLivePulseBroadcast().queueTap`. */
+  onEngagement?: () => boolean | void;
+};
+
 function pickVariant(tapIndex: number): PulseTapVariant {
   return VARIANTS[tapIndex % VARIANTS.length];
 }
 
-/** Local-only Pulse Tap with debounce, burst limits, and combo flash. */
-export function usePulseTapReaction() {
+/** Local Pulse Tap visuals with debounce + burst limits; engagement is delegated to caller. */
+export function usePulseTapReaction(options?: Options) {
   const [bursts, setBursts] = useState<PulseTapBurst[]>([]);
   const [comboFlash, setComboFlash] = useState<number | null>(null);
 
-  const lastTapRef = useRef(0);
+  const lastVisualRef = useRef(0);
   const burstCountRef = useRef(0);
   const burstWindowStartRef = useRef(0);
   const windowTapCountRef = useRef(0);
   const comboFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const comboHideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tapIndexRef = useRef(0);
+  const onEngagementRef = useRef(options?.onEngagement);
+  onEngagementRef.current = options?.onEngagement;
 
   const dismissBurst = useCallback((id: string) => {
     setBursts((prev) => prev.filter((b) => b.id !== id));
@@ -50,19 +57,30 @@ export function usePulseTapReaction() {
 
   const triggerPulse = useCallback((): boolean => {
     const now = Date.now();
-    if (now - lastTapRef.current < MIN_INTERVAL_MS) return false;
+    onEngagementRef.current?.();
 
-    if (now - burstWindowStartRef.current > BURST_WINDOW_MS) {
+    if (now - burstWindowStartRef.current > VISUAL_BURST_WINDOW_MS) {
       flushCombo();
       burstWindowStartRef.current = now;
       burstCountRef.current = 0;
       windowTapCountRef.current = 0;
     }
-    if (burstCountRef.current >= MAX_BURST) return false;
 
-    lastTapRef.current = now;
-    burstCountRef.current += 1;
     windowTapCountRef.current += 1;
+
+    if (now - lastVisualRef.current < VISUAL_MIN_INTERVAL_MS) {
+      if (comboFlushTimerRef.current) clearTimeout(comboFlushTimerRef.current);
+      comboFlushTimerRef.current = setTimeout(flushCombo, COMBO_IDLE_MS);
+      return false;
+    }
+    if (burstCountRef.current >= VISUAL_MAX_BURST) {
+      if (comboFlushTimerRef.current) clearTimeout(comboFlushTimerRef.current);
+      comboFlushTimerRef.current = setTimeout(flushCombo, COMBO_IDLE_MS);
+      return false;
+    }
+
+    lastVisualRef.current = now;
+    burstCountRef.current += 1;
     tapIndexRef.current += 1;
 
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);

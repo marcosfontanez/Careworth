@@ -3,6 +3,8 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 import { colors, typography, spacing, iconSize, touchTarget } from '@/theme';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { isLightAppThemeKey } from '@/theme/appThemes';
 
 type IonName = ComponentProps<typeof Ionicons>['name'];
 
@@ -17,6 +19,8 @@ type Props = {
   titleAccessory?: React.ReactNode;
   /** Trailing control — use placeholder width when omitting for balance */
   right?: React.ReactNode;
+  /** When true, colors follow the active app theme on light palettes. */
+  themed?: boolean;
 };
 
 export function StackScreenHeader({
@@ -27,10 +31,16 @@ export function StackScreenHeader({
   leftAccessibilityLabel = 'Go back',
   titleAccessory,
   right,
+  themed = false,
 }: Props) {
+  const { currentTheme: theme } = useAppTheme();
+  const lightThemed = themed && isLightAppThemeKey(theme.key);
+  const iconColor = lightThemed ? theme.text : colors.dark.text;
+  const titleColor = lightThemed ? theme.text : colors.dark.text;
+  const barBg = lightThemed ? theme.background : undefined;
   const slot = touchTarget.min;
   return (
-    <View style={[styles.bar, { paddingTop: insetTop + spacing.sm }]}>
+    <View style={[styles.bar, barBg ? { backgroundColor: barBg } : null, { paddingTop: insetTop + spacing.sm }]}>
       <TouchableOpacity
         onPress={onPressLeft}
         style={styles.hit}
@@ -38,12 +48,12 @@ export function StackScreenHeader({
         accessibilityRole="button"
         accessibilityLabel={leftAccessibilityLabel}
       >
-        <Ionicons name={leftIcon} size={iconSize.lg} color={colors.dark.text} />
+        <Ionicons name={leftIcon} size={iconSize.lg} color={iconColor} />
       </TouchableOpacity>
 
       <View style={styles.center}>
         <View style={styles.titleRow}>
-          <Text style={styles.title} numberOfLines={1}>
+          <Text style={[styles.title, { color: titleColor }]} numberOfLines={1}>
             {title}
           </Text>
           {titleAccessory}
@@ -61,25 +71,18 @@ const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.sm + spacing.xs,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.dark.borderSubtle,
-    backgroundColor: colors.dark.bg,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.sm,
   },
   hit: {
     width: touchTarget.min,
-    minHeight: touchTarget.min,
+    height: touchTarget.min,
+    alignItems: 'center',
     justifyContent: 'center',
   },
-  /** Trailing slot: min tap width but can grow for text actions (e.g. “Mark all read”) */
-  rightSlot: {
-    minWidth: touchTarget.min,
-    minHeight: touchTarget.min,
-    justifyContent: 'center',
+  hitRight: {
+    alignItems: 'flex-end',
   },
-  hitRight: { alignItems: 'flex-end' },
   center: {
     flex: 1,
     alignItems: 'center',
@@ -91,12 +94,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     maxWidth: '100%',
-    justifyContent: 'center',
   },
   title: {
-    ...typography.navTitle,
+    ...typography.screenTitle,
     color: colors.dark.text,
-    flexShrink: 1,
     textAlign: 'center',
+  },
+  rightSlot: {
+    width: touchTarget.min,
+    minHeight: touchTarget.min,
+    justifyContent: 'center',
   },
 });

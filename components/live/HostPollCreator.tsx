@@ -110,6 +110,7 @@ export function HostPollCreator({ visible, onClose, onSubmit }: Props) {
       visible={visible}
       animationType="slide"
       transparent
+      presentationStyle="overFullScreen"
       onRequestClose={handleClose}
     >
       <KeyboardAvoidingView

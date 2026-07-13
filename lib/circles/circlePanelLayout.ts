@@ -1,6 +1,10 @@
+import { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { colors, rhythm, spacing } from '@/theme';
+import type { AppTheme } from '@/theme/appThemes';
+import { getCircleCardFillStyle } from '@/lib/circles/circleThemedCard';
+import { useAppTheme } from '@/hooks/useAppTheme';
 
 /** Shared glass panel shell for Circle room identity cards (Start Here, prompt, rules, voices). */
 export const circlePanelLayout = StyleSheet.create({
@@ -30,3 +34,24 @@ export const circlePanelLayout = StyleSheet.create({
     color: colors.dark.textSecondary,
   },
 });
+
+export function themedCirclePanel(theme: AppTheme) {
+  const fill = getCircleCardFillStyle(theme);
+  return {
+    panel: {
+      ...circlePanelLayout.panel,
+      backgroundColor: fill.backgroundColor,
+      borderColor: fill.borderColor,
+      borderWidth: fill.borderWidth ?? 1,
+    },
+    headerRow: circlePanelLayout.headerRow,
+    title: { ...circlePanelLayout.title, color: theme.text },
+    body: { ...circlePanelLayout.body, color: theme.textMuted },
+  };
+}
+
+/** App-theme-aware panel tokens for Circle room cards. */
+export function useCirclePanelTheme() {
+  const { currentTheme } = useAppTheme();
+  return useMemo(() => themedCirclePanel(currentTheme), [currentTheme]);
+}

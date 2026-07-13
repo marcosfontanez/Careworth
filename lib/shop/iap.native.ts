@@ -5,7 +5,8 @@
 
 import { Platform } from 'react-native';
 import { isExpoGoClient } from '@/lib/compressorAvailability';
-import { GOOGLE_PLAY_PREFETCH_PRODUCT_IDS } from '@/lib/shop/googlePlayProducts';
+import { nativeStorePurchasesOnlyMessage, staffStoreConsoleLabel } from '@/lib/platformStoreCopy';
+import { DEFAULT_STORE_PREFETCH_PRODUCT_IDS } from '@/lib/shop/storePrefetchProductIds';
 import { allAndroidStoreIdsForItem } from '@/lib/shop/legacyAndroidSkus';
 import {
   isConcurrentPurchaseBlocked,
@@ -426,7 +427,7 @@ export async function initIapConnection(options?: {
       ok: false,
       message: isExpoGoClient()
         ? 'Expo Go does not support in-app purchases. Use a development build (e.g. eas build --profile development) or run npx expo run:ios.'
-        : 'Store purchases are only available on the iOS/Android app build.',
+        : nativeStorePurchasesOnlyMessage(),
     };
   }
   const wantListeners = options?.attachPurchaseListeners !== false;
@@ -566,7 +567,7 @@ export function platformPrefix(): PurchasePlatform {
  * Safe to call on shop mount; no-ops on web / Expo Go.
  */
 export async function prefetchStoreProducts(
-  skus: string[] = [...GOOGLE_PLAY_PREFETCH_PRODUCT_IDS],
+  skus: string[] = [...DEFAULT_STORE_PREFETCH_PRODUCT_IDS],
 ): Promise<PrefetchStoreProductsResult> {
   const mod = loadModule();
   const unique = [...new Set(skus.map((s) => s.trim()).filter(Boolean))];
@@ -578,7 +579,7 @@ export async function prefetchStoreProducts(
       ok: false,
       message: isExpoGoClient()
         ? 'Expo Go does not support in-app purchases.'
-        : 'Store purchases are only available on the iOS/Android app build.',
+        : nativeStorePurchasesOnlyMessage(),
     };
   }
   const init = await initIapConnection({ attachPurchaseListeners: false });
@@ -624,7 +625,7 @@ export async function restorePurchasesFromStore(): Promise<
       ok: false,
       message: isExpoGoClient()
         ? 'Expo Go does not support in-app purchases. Use a development build or npx expo run:ios.'
-        : 'Store purchases are only available on the iOS/Android app build.',
+        : nativeStorePurchasesOnlyMessage(),
     };
   }
   const init = await initIapConnection({ attachPurchaseListeners: false });
@@ -900,7 +901,7 @@ export async function purchaseSku(params: {
     const products = await mod.fetchProducts({ skus: [sku], type: 'in-app' });
     const found = Array.isArray(products) && products.some((p: { id: string }) => p.id === sku);
     if (!found) {
-      const storeLabel = Platform.OS === 'android' ? 'Google Play Console' : 'App Store Connect';
+      const storeLabel = staffStoreConsoleLabel();
       return {
         ok: false,
         code: 'SKU_NOT_FOUND',

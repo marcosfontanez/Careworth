@@ -18,7 +18,11 @@ import { StackScreenHeader } from '@/components/ui/StackScreenHeader';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { ProfileNeonPills } from '@/components/mypage/ProfileNeonPills';
 import { AvatarDisplay, pulseFrameFromUser } from '@/components/profile/AvatarBuilder';
-import { colors, layout, spacing, typography } from '@/theme';
+import { colors, layout, spacing, typography, borderRadius } from '@/theme';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { usesSemanticThemeRecipes, getSoftCardStyle } from '@/theme/appThemeSemantics';
+import { PVPageBackground } from '@/components/pv/PVPageBackground';
+import { AppThemedCardShell } from '@/components/theme/AppThemedCardShell';
 import { supabase } from '@/lib/supabase';
 import { formatCount } from '@/utils/format';
 import { MY_PULSE_MAX_IDENTITY_TAGS, MY_PULSE_TAGS_CHAR_BUDGET } from '@/constants';
@@ -196,19 +200,23 @@ export default function FollowersScreen() {
 
   const data = tab === 'followers' ? followers : following;
   const headerTitle = tab === 'followers' ? 'Followers' : 'Following';
+  const { currentTheme: theme } = useAppTheme();
+  const recipeCard = usesSemanticThemeRecipes(theme.key);
+  const rowDivider = recipeCard ? theme.semantics.sectionDivider : colors.dark.borderSubtle;
 
   return (
-    <View style={styles.container}>
-      <StackScreenHeader insetTop={insets.top} title={headerTitle} onPressLeft={() => router.back()} />
+    <PVPageBackground themed style={{ flex: 1 }}>
+      <View style={[styles.container, recipeCard ? { backgroundColor: 'transparent' } : null]}>
+      <StackScreenHeader insetTop={insets.top} title={headerTitle} onPressLeft={() => router.back()} themed />
 
-      <TopSegmentTabs tabs={TABS} activeKey={tab} onSelect={setTab} appearance="onLight" />
+      <TopSegmentTabs tabs={TABS} activeKey={tab} onSelect={setTab} appearance={recipeCard ? 'onLight' : 'dark'} />
 
       {loading ? (
         <LoadingState />
       ) : data.length === 0 ? (
         <View style={styles.emptyWrap}>
-          <Ionicons name="people-outline" size={48} color={colors.dark.textMuted} />
-          <Text style={styles.emptyText}>
+          <Ionicons name="people-outline" size={48} color={recipeCard ? theme.textMuted : colors.dark.textMuted} />
+          <Text style={[styles.emptyText, recipeCard ? { color: theme.textMuted } : null]}>
             {tab === 'followers' ? 'No followers yet' : 'Not following anyone yet'}
           </Text>
         </View>
@@ -231,8 +239,13 @@ export default function FollowersScreen() {
           renderItem={({ item }) => {
             const neonTags = trimTagsForRow(item.identity_tags);
             return (
+              <AppThemedCardShell borderRadius={borderRadius.lg} style={{ marginHorizontal: layout.screenPadding, marginBottom: spacing.sm }}>
               <TouchableOpacity
-                style={styles.row}
+                style={[
+                  styles.row,
+                  recipeCard ? getSoftCardStyle(theme) : null,
+                  recipeCard ? { borderBottomWidth: 0, borderRadius: borderRadius.lg } : { borderBottomColor: rowDivider },
+                ]}
                 onPress={() => openPulsePage(router, item.id)}
                 activeOpacity={0.7}
               >
@@ -243,7 +256,7 @@ export default function FollowersScreen() {
                 />
                 <View style={styles.body}>
                   <View style={styles.nameRow}>
-                    <Text style={styles.name} numberOfLines={1}>
+                    <Text style={[styles.name, recipeCard ? { color: theme.text } : null]} numberOfLines={1}>
                       {item.display_name}
                     </Text>
                     {item.is_verified ? (
@@ -259,17 +272,19 @@ export default function FollowersScreen() {
                       <ProfileNeonPills tags={neonTags} style={styles.pillsInList} />
                     </ScrollView>
                   ) : null}
-                  <Text style={styles.followerMeta}>
+                  <Text style={[styles.followerMeta, recipeCard ? { color: theme.textMuted } : null]}>
                     {formatCount(item.follower_count)} followers
                   </Text>
                 </View>
               </TouchableOpacity>
+              </AppThemedCardShell>
             );
           }}
           contentContainerStyle={styles.list}
         />
       )}
     </View>
+    </PVPageBackground>
   );
 }
 

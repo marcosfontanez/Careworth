@@ -3,6 +3,14 @@ import type { BorderAvailabilityStatus } from '@/lib/shop/borderCatalogTaxonomy'
 import { effectiveRarityKey, isFreeShopBorder } from '@/lib/shop/catalogUtils';
 import { rarityTierSortKey } from '@/lib/shop/borderBadgeTheme';
 import { deriveBorderCategory, type BorderCategory } from '@/lib/borders/category';
+import { PULSE_JULY_4TH_2026_FRAME_SLUG } from '@/lib/pulseRingRasterAssets';
+
+const JULY_4TH_SHOP_SLUGS = new Set(['border-july-4th-2026-free', 'border_july_4th_2026_free']);
+
+function isJuly4thShopBorder(item: OwnedBorderEntry['item']): boolean {
+  const slug = String(item.slug ?? '').trim().toLowerCase();
+  return JULY_4TH_SHOP_SLUGS.has(slug);
+}
 
 export type OwnershipFilter = 'all' | 'equipped' | 'unequipped';
 
@@ -82,7 +90,10 @@ export function filterOwnedBorderEntries(
     if (f.source && (e.item.source_type ?? '') !== f.source) return false;
     if (!matchesAvailability(e, f.availability)) return false;
     if (f.visualTier && (e.item.visual_tier ?? '') !== f.visualTier) return false;
-    if (f.category && deriveBorderCategory(e.item, null) !== f.category) return false;
+    if (f.category && deriveBorderCategory(e.item, null) !== f.category) {
+      if (isJuly4thShopBorder(e.item)) return true;
+      return false;
+    }
     return true;
   });
 }

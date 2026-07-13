@@ -26,6 +26,7 @@ import {
 } from '@/lib/postgrestViewerSafeEmbeds';
 import { isDemoCatalogMediaUrl } from '@/utils/postPreviewMedia';
 import { ANONYMOUS_PUBLIC_CREATOR_ID } from '@/lib/postViewerPrivacy';
+import { platformRateLimitUserMessage } from '@/lib/platformRateLimit';
 import { getBlockRelationship } from './blocks';
 import { communitiesService, rowToCommunity } from './communities';
 import { profileRowToCreatorSummary, PROFILE_SELECT_CREATOR_WITH_FRAME } from './profileRowMapper';
@@ -183,7 +184,13 @@ export const circleThreadsDb = {
         .single();
     }
 
-    if (attempt.error || !attempt.data) throw attempt.error ?? new Error('Failed to create discussion');
+    if (attempt.error || !attempt.data) {
+      if (attempt.error) {
+        const limited = platformRateLimitUserMessage(attempt.error);
+        throw new Error(limited ?? (attempt.error as { message?: string }).message ?? 'Failed to create discussion');
+      }
+      throw new Error('Failed to create discussion');
+    }
     return rowToThread(attempt.data as never);
   },
 
@@ -707,7 +714,10 @@ export const circleThreadsDb = {
       author_id: user.id,
       body: body.trim(),
     });
-    if (error) throw error;
+    if (error) {
+      const limited = platformRateLimitUserMessage(error);
+      throw new Error(limited ?? error.message);
+    }
   },
 
   /** Communities whose circle threads match the keyword (title/body). */

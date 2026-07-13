@@ -33,6 +33,8 @@ import { getSoundRowPickerListWindow } from '@/lib/feedVideoListWindow';
 const SONG_PICKER_LIST_WINDOW = getSoundRowPickerListWindow();
 
 export interface PickedSong {
+  /** Apple track id — stable reference for post metadata (Phase 1 photo sound). */
+  trackId: string;
   title: string;
   artist: string;
   /** Direct 30-second .m4a URL (plays in-app). */
@@ -41,6 +43,7 @@ export interface PickedSong {
   artworkUrl: string;
   /** Apple deep link, kept as an external-open fallback. */
   trackViewUrl: string;
+  durationMs?: number;
 }
 
 interface Props {
@@ -245,11 +248,13 @@ export function SongPickerModal({ visible, onClose, onSelect, initialQuery }: Pr
     void audioPreview.stop();
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
     onSelect({
+      trackId: selected.id,
       title: selected.title,
       artist: selected.artist,
       previewUrl: selected.previewUrl,
       artworkUrl: selected.artworkUrl,
       trackViewUrl: selected.trackViewUrl,
+      durationMs: selected.durationMs,
     });
     onClose();
   }, [selected, onSelect, onClose]);

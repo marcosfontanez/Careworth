@@ -3,11 +3,13 @@ import { InteractionManager } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import * as SplashScreen from 'expo-splash-screen';
-import { StatusBar } from 'expo-status-bar';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { ThemedStatusBar } from '@/components/ui/ThemedStatusBar';
+import { useAppTheme } from '@/hooks/useAppTheme';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { colors } from '@/theme';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
+import { AppThemeProvider } from '@/contexts/AppThemeProvider';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { queryClient, restoreQueryCache, persistQueryCache } from '@/lib/queryClient';
 import { analytics } from '@/lib/analytics';
@@ -19,6 +21,7 @@ import { notificationService } from '@/services';
 import { feedKeys, likedPostKeys } from '@/lib/queryKeys';
 import { NetworkBanner } from '@/components/ui/NetworkBanner';
 import { ToastContainer } from '@/components/ui/Toast';
+import { MediaPermissionModalProvider } from '@/components/permissions/MediaPermissionModalProvider';
 import { AppMinimumVersionGate } from '@/components/versioning/AppMinimumVersionGate';
 import { MediaExportOverlay } from '@/components/export/MediaExportOverlay';
 import { trackAppOpen, promptReview } from '@/lib/appReview';
@@ -64,6 +67,7 @@ void SplashScreen.preventAutoHideAsync().catch(() => {
 
 function AppShell() {
   const { user, isAuthenticated, isLoading } = useAuth();
+  const { currentTheme: theme } = useAppTheme();
   const router = useRouter();
   const segments = useSegments();
   const hasRedirected = useRef(false);
@@ -308,14 +312,15 @@ function AppShell() {
 
   return (
     <>
-      <StatusBar style="light" />
+      <ThemedStatusBar />
       <NetworkBanner />
       <ToastContainer />
+      <MediaPermissionModalProvider />
       <AppMinimumVersionGate />
       <Stack
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor: colors.dark.bg },
+          contentStyle: { backgroundColor: theme.semantics.screenBackground },
           animation: 'slide_from_right',
         }}
       >
@@ -361,11 +366,13 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.dark.bg }}>
       <ErrorBoundary>
         <AuthProvider>
-          <QueryClientProvider client={queryClient}>
-            <RewardDeliveryProvider>
-              <AppShell />
-            </RewardDeliveryProvider>
-          </QueryClientProvider>
+          <AppThemeProvider>
+            <QueryClientProvider client={queryClient}>
+              <RewardDeliveryProvider>
+                <AppShell />
+              </RewardDeliveryProvider>
+            </QueryClientProvider>
+          </AppThemeProvider>
         </AuthProvider>
       </ErrorBoundary>
     </GestureHandlerRootView>

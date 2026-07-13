@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { borderRadius, colors, shadows } from '@/theme';
 import { pulseImageListThumbProps } from '@/lib/pulseImage';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { MyPulseBannerSection } from '@/components/mypage/themePacks/MyPulseBannerSection';
+import type { ThemePackBannerKey } from '@/theme/themePacks';
 
 /**
  * Premium "settings rows" card used at the top of the Customize → Look tab.
@@ -45,6 +48,9 @@ type RowChromeProps = {
   /** Disables the press feedback (used for the switch row). */
   disabled?: boolean;
   onPress?: () => void;
+  labelColor?: string;
+  sublabelColor?: string;
+  chevronColor?: string;
 };
 
 function CustomizeRow({
@@ -58,6 +64,9 @@ function CustomizeRow({
   hideChevron,
   disabled,
   onPress,
+  labelColor,
+  sublabelColor,
+  chevronColor,
 }: RowChromeProps) {
   const Container: any = onPress && !disabled ? TouchableOpacity : View;
   return (
@@ -76,11 +85,11 @@ function CustomizeRow({
         <Ionicons name={iconName} size={18} color={iconColor} />
       </View>
       <View style={styles.rowText}>
-        <Text style={styles.rowLabel} numberOfLines={1}>
+        <Text style={[styles.rowLabel, labelColor ? { color: labelColor } : null]} numberOfLines={1}>
           {label}
         </Text>
         {sublabel ? (
-          <Text style={styles.rowSublabel} numberOfLines={1}>
+          <Text style={[styles.rowSublabel, sublabelColor ? { color: sublabelColor } : null]} numberOfLines={1}>
             {sublabel}
           </Text>
         ) : null}
@@ -90,7 +99,7 @@ function CustomizeRow({
         <Ionicons
           name="chevron-forward"
           size={18}
-          color="rgba(148,163,184,0.85)"
+          color={chevronColor ?? 'rgba(148,163,184,0.85)'}
           style={styles.chevron}
         />
       ) : null}
@@ -111,9 +120,15 @@ export type CustomizeRowsCardProps = {
   songArtworkUrl: string;
   hidePulseMusicPlayerOnMyPage: boolean;
   pulseBoardEnabled: boolean;
+  weeklyPulseverseBoardEnabled: boolean;
   uploadingBanner: boolean;
   uploadingAvatar: boolean;
-  onChangeBanner: () => void;
+  /** Active pack catalog banner key, if any. */
+  activePackBannerKey?: ThemePackBannerKey | null;
+  /** Theme gradient is the active selection. */
+  themeGradientBannerActive?: boolean;
+  onBannerSelectionChanged?: () => void;
+  onPickBanner: () => void;
   onChangePhoto: () => void;
   onEditNeonTags: () => void;
   onEditPageIntro: () => void;
@@ -121,6 +136,7 @@ export type CustomizeRowsCardProps = {
   onClearVibe: () => void;
   onToggleHidePulseMusicPlayer: (value: boolean) => void;
   onTogglePulseBoardEnabled: (value: boolean) => void;
+  onToggleWeeklyPulseverseBoard: (value: boolean) => void;
 };
 
 export function CustomizeRowsCard({
@@ -135,9 +151,13 @@ export function CustomizeRowsCard({
   songArtworkUrl,
   hidePulseMusicPlayerOnMyPage,
   pulseBoardEnabled,
+  weeklyPulseverseBoardEnabled,
   uploadingBanner,
   uploadingAvatar,
-  onChangeBanner,
+  activePackBannerKey = null,
+  themeGradientBannerActive = false,
+  onBannerSelectionChanged,
+  onPickBanner,
   onChangePhoto,
   onEditNeonTags,
   onEditPageIntro,
@@ -145,7 +165,17 @@ export function CustomizeRowsCard({
   onClearVibe,
   onToggleHidePulseMusicPlayer,
   onTogglePulseBoardEnabled,
+  onToggleWeeklyPulseverseBoard,
 }: CustomizeRowsCardProps) {
+  const { currentTheme: theme } = useAppTheme();
+  const rowChrome = useMemo(
+    () => ({
+      labelColor: theme.text,
+      sublabelColor: theme.textMuted,
+      chevronColor: theme.textMuted,
+    }),
+    [theme.text, theme.textMuted],
+  );
   const introTrim = pageIntroValue.trim();
   const tagsPreview = neonTags.slice(0, 3);
   const tagsOverflow = Math.max(0, neonTags.length - tagsPreview.length);
@@ -153,40 +183,28 @@ export function CustomizeRowsCard({
 
   return (
     <LinearGradient
-      colors={['rgba(22,32,52,0.92)', 'rgba(12,18,32,0.96)']}
+      colors={[theme.gradientStart, theme.card]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
-      style={styles.card}
+      style={[styles.card, { borderColor: theme.border }]}
     >
-      {/* Change Banner */}
-      <CustomizeRow
-        iconName="image-outline"
-        iconColor="#67E8F9"
-        iconBgColor="rgba(34,211,238,0.12)"
-        iconBorderColor="rgba(34,211,238,0.32)"
-        label="Change Banner"
-        sublabel="Update your profile banner"
-        onPress={uploadingBanner ? undefined : onChangeBanner}
-        rightSlot={
-          uploadingBanner ? (
-            <View style={styles.bannerThumb}>
-              <ActivityIndicator color={colors.primary.teal} />
-            </View>
-          ) : (
-            <Image
-              source={{ uri: bannerPreview ?? fallbackBannerUrl }}
-              style={styles.bannerThumb}
-              contentFit="cover"
-              {...pulseImageListThumbProps}
-            />
-          )
-        }
+      <MyPulseBannerSection
+        bannerPreview={bannerPreview}
+        fallbackBannerUrl={fallbackBannerUrl}
+        activePackBannerKey={activePackBannerKey}
+        themeGradientBannerActive={themeGradientBannerActive}
+        uploadingBanner={uploadingBanner}
+        onPickCustomPhoto={onPickBanner}
+        onSelectionChanged={onBannerSelectionChanged}
+        labelColor={rowChrome.labelColor}
+        sublabelColor={rowChrome.sublabelColor}
+        chevronColor={rowChrome.chevronColor}
+        dividerColor={theme.divider}
       />
-
-      <RowDivider />
 
       {/* Change Profile Photo */}
       <CustomizeRow
+        {...rowChrome}
         iconName="person-outline"
         iconColor="#A78BFA"
         iconBgColor="rgba(167,139,250,0.12)"
@@ -210,10 +228,11 @@ export function CustomizeRowsCard({
         }
       />
 
-      <RowDivider />
+      <RowDivider color={theme.divider} />
 
       {/* Neon Tags */}
       <CustomizeRow
+        {...rowChrome}
         iconName="pricetag-outline"
         iconColor="#FBBF24"
         iconBgColor="rgba(251,191,36,0.12)"
@@ -241,10 +260,11 @@ export function CustomizeRowsCard({
         }
       />
 
-      <RowDivider />
+      <RowDivider color={theme.divider} />
 
       {/* Today's Pulse (header intro) */}
       <CustomizeRow
+        {...rowChrome}
         iconName="pulse"
         iconColor="#22D3EE"
         iconBgColor="rgba(34,211,238,0.12)"
@@ -261,10 +281,11 @@ export function CustomizeRowsCard({
         }
       />
 
-      <RowDivider />
+      <RowDivider color={theme.divider} />
 
       {/* Current Vibe */}
       <CustomizeRow
+        {...rowChrome}
         iconName="musical-notes-outline"
         iconColor="#F472B6"
         iconBgColor="rgba(244,114,182,0.12)"
@@ -311,10 +332,11 @@ export function CustomizeRowsCard({
         }
       />
 
-      <RowDivider />
+      <RowDivider color={theme.divider} />
 
       {/* Hide Current Vibe player — owner-only; visitors still hear your vibe. */}
       <CustomizeRow
+        {...rowChrome}
         iconName="volume-mute-outline"
         iconColor="rgba(203,213,225,0.95)"
         iconBgColor="rgba(148,163,184,0.10)"
@@ -340,10 +362,11 @@ export function CustomizeRowsCard({
         }
       />
 
-      <RowDivider />
+      <RowDivider color={theme.divider} />
 
       {/* Pulse Board — visitors can leave shoutouts on your Pulse Page. */}
       <CustomizeRow
+        {...rowChrome}
         iconName="chatbubbles-outline"
         iconColor="#67E8F9"
         iconBgColor="rgba(34,211,238,0.10)"
@@ -372,12 +395,45 @@ export function CustomizeRowsCard({
           />
         }
       />
+
+      <RowDivider color={theme.divider} />
+
+      <CustomizeRow
+        {...rowChrome}
+        iconName="sparkles-outline"
+        iconColor="#A5F3FC"
+        iconBgColor="rgba(34,211,238,0.10)"
+        iconBorderColor="rgba(34,211,238,0.28)"
+        label="Weekly PulseVerse board messages"
+        sublabel={
+          weeklyPulseverseBoardEnabled
+            ? 'Receive a short official PulseVerse shoutout on your Pulse Board each week.'
+            : 'You opted out of weekly PulseVerse board messages'
+        }
+        hideChevron
+        disabled
+        rightSlot={
+          <Switch
+            value={weeklyPulseverseBoardEnabled}
+            onValueChange={onToggleWeeklyPulseverseBoard}
+            trackColor={{ false: 'rgba(148,163,184,0.35)', true: colors.primary.teal + 'AA' }}
+            thumbColor={
+              weeklyPulseverseBoardEnabled
+                ? colors.primary.teal
+                : Platform.OS === 'android'
+                  ? 'rgba(241,245,249,0.95)'
+                  : undefined
+            }
+            style={Platform.OS === 'ios' ? { transform: [{ scale: 0.85 }] } : undefined}
+          />
+        }
+      />
     </LinearGradient>
   );
 }
 
-function RowDivider() {
-  return <View style={styles.divider} pointerEvents="none" />;
+function RowDivider({ color }: { color?: string }) {
+  return <View style={[styles.divider, color ? { backgroundColor: color } : null]} pointerEvents="none" />;
 }
 
 const styles = StyleSheet.create({

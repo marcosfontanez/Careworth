@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   Modal,
   View,
@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, borderRadius, pulseverse, layout, semantic } from '@/theme';
+import { useAppTheme } from '@/hooks/useAppTheme';
 import type { ShopItemRow } from '@/lib/shop/types';
 import type { BorderCollectionSummary } from '@/services/shop/shopQueries';
 import { ringPreviewColor } from '@/lib/shop/catalogUtils';
@@ -41,6 +42,9 @@ import {
 } from '@/lib/borders/category';
 import { readCampaignWindow } from '@/lib/borders/campaignWindow';
 import { shopItemUsesPremiumAnimatedOverlay } from '@/lib/borders/premiumBorderPreview';
+import { shopItemIsSharkWeek } from '@/lib/pulseRingRasterAssets';
+import { borderDetailCheckoutCopy } from '@/lib/platformStoreCopy';
+import { resolveDiamondUnlockAffordability } from '@/lib/shop/diamondBorderUnlock';
 
 export type BorderDetailModalProps = {
   visible: boolean;
@@ -62,6 +66,10 @@ export type BorderDetailModalProps = {
   onViewCollection?: () => void;
   /** Shop surface: jump to full inventory for owned borders. */
   onOpenMyBorders?: () => void;
+  /** Available Diamonds (excludes pending) for Diamond unlock affordance. */
+  diamondsAvailable?: number;
+  onDiamondUnlock?: () => void;
+  diamondUnlockLoading?: boolean;
 };
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -87,8 +95,30 @@ export function BorderDetailModal({
   inventoryMeta,
   onViewCollection,
   onOpenMyBorders,
+  diamondsAvailable = 0,
+  onDiamondUnlock,
+  diamondUnlockLoading = false,
 }: BorderDetailModalProps) {
   const insets = useSafeAreaInsets();
+  const { currentTheme: theme } = useAppTheme();
+  const invUi = useMemo(
+    () =>
+      inventorySurface
+        ? {
+            sheetGradient: [theme.card, theme.cardAlt] as const,
+            headerTitle: { color: theme.text },
+            headerSub: { color: theme.textMuted },
+            title: { color: theme.text },
+            metaLabel: { color: theme.textMuted },
+            metaValue: { color: theme.text },
+            collectionEyebrow: { color: `${theme.accent}BF` },
+            collection: { color: theme.textMuted },
+            body: { color: theme.textMuted },
+            closeIcon: theme.textMuted,
+          }
+        : null,
+    [inventorySurface, theme],
+  );
   if (!item || item.type !== 'border') return null;
 
   const ring = ringPreviewColor(item);
@@ -114,6 +144,10 @@ export function BorderDetailModal({
   const campaign = readCampaignWindow(item);
   const showCountdown = !!(campaign.releaseAt || campaign.expiresAt);
   const premiumShopPreview = shopItemUsesPremiumAnimatedOverlay(item);
+  const heroPodiumPreview = premiumShopPreview || shopItemIsSharkWeek(item);
+  const diamondUnlock = resolveDiamondUnlockAffordability(item, diamondsAvailable);
+  const showDiamondUnlock =
+    !inventorySurface && diamondUnlock != null && cta?.kind === 'iap_choose_recipient';
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
@@ -121,20 +155,24 @@ export function BorderDetailModal({
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
         <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
           <LinearGradient
-            colors={['#0F172A', '#020617']}
+            colors={
+              invUi
+                ? [...invUi.sheetGradient]
+                : (['#0F172A', '#020617'] as const)
+            }
             style={[styles.sheetInner, { paddingTop: insets.top > 12 ? 8 : 12 }]}
           >
             <View style={styles.header}>
               <View style={styles.headerTextCol}>
-                <Text style={styles.headerTitle}>
+                <Text style={[styles.headerTitle, invUi?.headerTitle]}>
                   {inventorySurface ? 'Vault piece' : 'Border details'}
                 </Text>
                 {inventorySurface ? (
-                  <Text style={styles.headerSub}>Inspect, equip, and trace its lineage.</Text>
+                  <Text style={[styles.headerSub, invUi?.headerSub]}>Inspect, equip, and trace its lineage.</Text>
                 ) : null}
               </View>
               <TouchableOpacity onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
-                <Ionicons name="close" size={26} color={colors.dark.textMuted} />
+                <Ionicons name="close" size={26} color={invUi?.closeIcon ?? colors.dark.textMuted} />
               </TouchableOpacity>
             </View>
 
@@ -145,21 +183,21 @@ export function BorderDetailModal({
                 ) : null}
                 <BorderPreviewPlate
                   ringColor={ring}
-                  size={premiumShopPreview ? 128 : 112}
+                  size={heroPodiumPreview ? 128 : 112}
                   rankPlace={item.rank_place}
                   showMotionHint={motionHint}
                   locked={lockedPreview}
                   shopItem={item}
-                  frame={premiumShopPreview ? 'podium' : 'boxed'}
+                  frame={heroPodiumPreview ? 'podium' : 'boxed'}
                 />
               </View>
 
-              <Text style={styles.title}>{item.name}</Text>
+              <Text style={[styles.title, invUi?.title]}>{item.name}</Text>
               {collection?.name ? (
                 inventorySurface ? (
                   <>
-                    <Text style={styles.collectionEyebrowVault}>Collection</Text>
-                    <Text style={styles.collectionVault}>{collection.name}</Text>
+                    <Text style={[styles.collectionEyebrowVault, invUi?.collectionEyebrow]}>Collection</Text>
+                    <Text style={[styles.collectionVault, invUi?.collection]}>{collection.name}</Text>
                   </>
                 ) : (
                   <Text style={styles.collection}>{collection.name}</Text>
@@ -305,6 +343,43 @@ export function BorderDetailModal({
                   </TouchableOpacity>
                 ) : null}
 
+                {showDiamondUnlock && diamondUnlock ? (
+                  <>
+                    <TouchableOpacity
+                      style={[
+                        styles.ctaDiamond,
+                        (!diamondUnlock.canAfford || diamondUnlockLoading) && styles.ctaDiamondDisabled,
+                      ]}
+                      onPress={onDiamondUnlock}
+                      activeOpacity={0.88}
+                      disabled={!diamondUnlock.canAfford || diamondUnlockLoading || !onDiamondUnlock}
+                    >
+                      <Ionicons
+                        name="diamond-outline"
+                        size={18}
+                        color={diamondUnlock.canAfford ? colors.primary.gold : colors.dark.textMuted}
+                        style={{ marginRight: 8 }}
+                      />
+                      <Text
+                        style={[
+                          styles.ctaDiamondText,
+                          !diamondUnlock.canAfford && styles.ctaDiamondTextDisabled,
+                        ]}
+                        numberOfLines={2}
+                      >
+                        {diamondUnlockLoading ? 'Unlocking…' : diamondUnlock.buttonLabel}
+                      </Text>
+                    </TouchableOpacity>
+                    {diamondUnlock.disabledHint ? (
+                      <Text style={styles.diamondHint}>{diamondUnlock.disabledHint}</Text>
+                    ) : null}
+                    <Text style={styles.diamondHelper}>
+                      Diamonds earned from gifts can unlock creator items. Only available Diamonds can be used.
+                      Pending Diamonds are not spendable.
+                    </Text>
+                  </>
+                ) : null}
+
                 {cta?.kind === 'gift_only' && !isWeb ? (
                   <TouchableOpacity style={styles.ctaSecondary} onPress={onGift} activeOpacity={0.88}>
                     <Ionicons name="gift-outline" size={18} color={pulseverse.electric} style={{ marginRight: 8 }} />
@@ -318,9 +393,7 @@ export function BorderDetailModal({
                 cta?.kind !== 'owned_retail' ? (
                   <View style={styles.webNote}>
                     <Text style={styles.webNoteText}>
-                      {item.real_money_display_price?.trim()
-                        ? `This border is listed at ${item.real_money_display_price.trim()} in the shop catalog; checkout runs in the iOS/Android app with your app store account (final price is set by Apple/Google).`
-                        : 'Border purchases complete in the iOS/Android app with your app store account.'}
+                      {borderDetailCheckoutCopy(item.real_money_display_price?.trim())}
                     </Text>
                   </View>
                 ) : null}
@@ -518,6 +591,43 @@ const styles = StyleSheet.create({
     backgroundColor: pulseverse.electric,
   },
   ctaPrimaryText: { fontSize: 15, fontWeight: '900', color: pulseverse.onElectric },
+  ctaDiamond: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    borderRadius: borderRadius.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(212,166,58,0.45)',
+    backgroundColor: 'rgba(212,166,58,0.12)',
+  },
+  ctaDiamondDisabled: {
+    borderColor: 'rgba(148,163,184,0.25)',
+    backgroundColor: 'rgba(30,41,59,0.55)',
+  },
+  ctaDiamondText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '800',
+    color: colors.primary.gold,
+    textAlign: 'center',
+  },
+  ctaDiamondTextDisabled: { color: colors.dark.textMuted },
+  diamondHint: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.dark.textMuted,
+    textAlign: 'center',
+    lineHeight: 18,
+  },
+  diamondHelper: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.dark.textMuted,
+    textAlign: 'center',
+    paddingHorizontal: 8,
+  },
   ctaPrimaryVaultBtn: { borderRadius: borderRadius.lg, overflow: 'hidden' },
   ctaPrimaryVaultGrad: {
     flexDirection: 'row',

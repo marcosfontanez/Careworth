@@ -5,6 +5,7 @@ import { AvatarDisplay, pulseFrameFromUser } from '@/components/profile/AvatarBu
 import { BorderInfoSheet } from '@/components/borders/BorderInfoSheet';
 import type { PulseAvatarFrame } from '@/types';
 import type { BorderCategory } from '@/lib/borders/category';
+import type { BorderRenderPriority } from '@/lib/borders/borderPerformanceTypes';
 
 export type BorderedAvatarProps = {
   size?: number;
@@ -28,12 +29,16 @@ export type BorderedAvatarProps = {
   prioritizeRemoteAvatar?: boolean;
   /** Small green presence dot. */
   showOnlineDot?: boolean;
-  /** Reserved for border-governor builds — ignored in RC (optional props keep Circles compile-clean). */
+  /** Reserved for border-governor builds — optional props keep Circles compile-clean. */
   userId?: string | null;
-  priority?: string;
+  priority?: BorderRenderPriority;
   mode?: string;
   isVisible?: boolean;
   isFocused?: boolean;
+  pauseMotion?: boolean;
+  isScrolling?: boolean;
+  motionActive?: boolean;
+  headerVisible?: boolean;
 };
 
 /**
@@ -58,6 +63,12 @@ export function BorderedAvatar({
   category,
   prioritizeRemoteAvatar = true,
   showOnlineDot,
+  priority = 'default',
+  isVisible = true,
+  pauseMotion = false,
+  isScrolling = false,
+  motionActive = true,
+  headerVisible = true,
 }: BorderedAvatarProps) {
   const [infoOpen, setInfoOpen] = useState(false);
   const hasFrame = !!pulseAvatarFrame;
@@ -77,6 +88,11 @@ export function BorderedAvatar({
       ringColor={ringColor}
       pulseFrame={pulseFrameFromUser(pulseAvatarFrame)}
       showOnlineDot={showOnlineDot}
+      motionPriority={priority}
+      motionActive={motionActive && isVisible}
+      pauseMotion={pauseMotion}
+      isScrolling={isScrolling}
+      headerVisible={headerVisible}
     />
   );
 

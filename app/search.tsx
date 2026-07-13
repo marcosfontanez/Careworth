@@ -13,6 +13,10 @@ import { CommunityCard } from '@/components/cards/CommunityCard';
 import { SoundPreviewBadge } from '@/components/ui/SoundPreviewBadge';
 import { audioPreview } from '@/lib/audioPreview';
 import { colors, iconSize, layout, spacing, typography } from '@/theme';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { isLightAppThemeKey } from '@/theme/appThemes';
+import { usesSemanticThemeRecipes } from '@/theme/appThemeSemantics';
+import { PVPageBackground } from '@/components/pv/PVPageBackground';
 import { useAppStore } from '@/store/useAppStore';
 import { formatCount } from '@/utils/format';
 import { profileHandleDisplay } from '@/utils/profileHandle';
@@ -265,18 +269,29 @@ export default function SearchScreen() {
     ];
   }, [tab, sortedCreators, liveCommunities, liveHashtags, liveSounds, viralSounds]);
 
+  const { currentTheme: theme } = useAppTheme();
+  const recipeThemed = usesSemanticThemeRecipes(theme.key);
+  const searchBarVariant = isLightAppThemeKey(theme.key) ? 'light' : 'dark';
+
   return (
-    <View style={styles.container}>
-      <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
+    <PVPageBackground themed style={{ flex: 1 }}>
+    <View style={[styles.container, { backgroundColor: 'transparent' }]}>
+      <View
+        style={[
+          styles.header,
+          { paddingTop: insets.top + spacing.sm, borderBottomColor: theme.border },
+        ]}
+      >
         <TouchableOpacity
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/feed'))}
           activeOpacity={0.7}
           hitSlop={12}
         >
-          <Ionicons name="arrow-back" size={iconSize.lg} color={colors.dark.text} />
+          <Ionicons name="arrow-back" size={iconSize.lg} color={theme.text} />
         </TouchableOpacity>
         <View style={styles.searchWrap}>
           <SearchBar
+            variant={searchBarVariant}
             value={query}
             onChangeText={setQuery}
             placeholder={
@@ -288,15 +303,27 @@ export default function SearchScreen() {
         </View>
       </View>
 
-      <View style={styles.filterWrap}>
-        <FilterChips options={[...SEARCH_TABS]} selected={tab} onSelect={(v) => setTab(v as SearchTab)} />
+      <View style={[styles.filterWrap, { borderBottomColor: theme.border }]}>
+        <FilterChips
+          options={[...SEARCH_TABS]}
+          selected={tab}
+          onSelect={(v) => setTab(v as SearchTab)}
+          themed={recipeThemed}
+        />
       </View>
 
       {showHistoryView ? (
         history.length > 0 ? (
           <View style={styles.historyWrap}>
             <View style={styles.historyHeader}>
-              <Text style={styles.historyTitle}>Recent Searches</Text>
+              <Text
+                style={[
+                  styles.historyTitle,
+                  { color: theme.semantics.sectionTitle },
+                ]}
+              >
+                Recent Searches
+              </Text>
               <TouchableOpacity
                 onPress={async () => {
                   await clearSearchHistory();
@@ -304,18 +331,39 @@ export default function SearchScreen() {
                 }}
                 activeOpacity={0.7}
               >
-                <Text style={styles.clearText}>Clear All</Text>
+                <Text
+                  style={[styles.clearText, { color: theme.primary }]}
+                >
+                  Clear All
+                </Text>
               </TouchableOpacity>
             </View>
             {history.map((item) => (
-              <View key={item} style={styles.historyRow}>
+              <View
+                key={item}
+                style={[
+                  styles.historyRow,
+                  { borderBottomColor: theme.semantics.sectionDivider },
+                ]}
+              >
                 <TouchableOpacity
                   style={styles.historyItem}
                   onPress={() => setQuery(item)}
                   activeOpacity={0.7}
                 >
-                  <Ionicons name="time-outline" size={18} color={colors.dark.textMuted} />
-                  <Text style={styles.historyText}>{item}</Text>
+                  <Ionicons
+                    name="time-outline"
+                    size={18}
+                    color={theme.textMuted}
+                  />
+                  <Text
+                    style={[
+                      styles.historyText,
+                      { color: theme.semantics.sectionTitle },
+                    ]}
+                  >
+                    {item}
+                  </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={async () => {
@@ -324,22 +372,32 @@ export default function SearchScreen() {
                   }}
                   activeOpacity={0.7}
                 >
-                  <Ionicons name="close" size={iconSize.sm} color={colors.dark.textMuted} />
+                  <Ionicons
+                    name="close"
+                    size={iconSize.sm}
+                    color={theme.textMuted}
+                  />
                 </TouchableOpacity>
               </View>
             ))}
           </View>
         ) : (
           <View style={styles.emptyCenter}>
-            <Ionicons name="search" size={48} color={colors.dark.textMuted} />
-            <Text style={styles.emptyText}>
+            <Ionicons
+              name="search"
+              size={48}
+              color={theme.textMuted}
+            />
+            <Text style={[styles.emptyText, { color: theme.textMuted }]}>
               Search creators, circles, hashtags, or sounds — or open Viral Songs for sounds gaining traction.
             </Text>
           </View>
         )
       ) : showMinLengthHint ? (
         <View style={styles.emptyCenter}>
-          <Text style={styles.emptyText}>Type at least 2 characters to search.</Text>
+          <Text style={[styles.emptyText, { color: theme.textMuted }]}>
+            Type at least 2 characters to search.
+          </Text>
         </View>
       ) : searching ? (
         <LoadingState />
@@ -364,7 +422,10 @@ export default function SearchScreen() {
               const neonTags = buildNeonPillTags({ identityTags: user.identityTags });
               return (
                 <TouchableOpacity
-                  style={styles.creatorRow}
+                  style={[
+                    styles.creatorRow,
+                    { borderBottomColor: theme.semantics.sectionDivider },
+                  ]}
                   onPress={() => openPulsePage(router, user.id)}
                   activeOpacity={0.7}
                 >
@@ -374,23 +435,40 @@ export default function SearchScreen() {
                       avatarUrl={avatarThumb(user.avatarUrl, 48)}
                       pulseAvatarFrame={user.pulseAvatarFrame}
                       ownerDisplayName={user.displayName}
-                      ringColor={colors.dark.border}
+                      ringColor={recipeThemed ? theme.semantics.softCardBorder : theme.border}
                       onPress={() => openPulsePage(router, user.id)}
                     />
                   </View>
                   <View style={styles.creatorBody}>
                     <View style={styles.creatorNameRow}>
-                      <Text style={styles.creatorName} numberOfLines={1}>
+                      <Text
+                        style={[
+                          styles.creatorName,
+                          { color: theme.semantics.sectionTitle },
+                        ]}
+                        numberOfLines={1}
+                      >
                         {profileHandleDisplay(user)}
                       </Text>
                       {user.isVerified ? (
-                        <Ionicons name="checkmark-circle" size={14} color={colors.primary.teal} />
+                        <Ionicons name="checkmark-circle" size={14} color={theme.primary} />
                       ) : null}
                     </View>
-                    <Text style={styles.creatorDisplay} numberOfLines={1}>
+                    <Text
+                      style={[
+                        styles.creatorDisplay,
+                        { color: theme.textMuted },
+                      ]}
+                      numberOfLines={1}
+                    >
                       {user.displayName}
                     </Text>
-                    <Text style={styles.creatorMeta}>
+                    <Text
+                      style={[
+                        styles.creatorMeta,
+                        { color: theme.textMuted },
+                      ]}
+                    >
                       {formatCount(user.followerCount)} followers
                     </Text>
                     {neonTags.length > 0 ? (
@@ -432,18 +510,36 @@ export default function SearchScreen() {
               const tag = item.data;
               return (
                 <TouchableOpacity
-                  style={styles.hashtagRow}
+                  style={[
+                    styles.hashtagRow,
+                    { borderBottomColor: theme.semantics.sectionDivider },
+                  ]}
                   activeOpacity={0.7}
                   onPress={() => router.push(`/hashtag/${encodeURIComponent(tag)}`)}
                 >
-                  <View style={styles.hashIcon}>
-                    <Text style={styles.hashSymbol}>#</Text>
+                  <View
+                    style={[
+                      styles.hashIcon,
+                      recipeThemed
+                        ? {
+                            backgroundColor: theme.cardAlt,
+                            borderWidth: 1,
+                            borderColor: theme.semantics.softCardBorder,
+                          }
+                        : { backgroundColor: theme.card },
+                    ]}
+                  >
+                    <Text style={[styles.hashSymbol, { color: theme.primary }]}>#</Text>
                   </View>
                   <View style={styles.hashTextCol}>
-                    <Text style={styles.hashText}>{tag}</Text>
-                    <Text style={styles.hashMeta}>Open posts with this tag</Text>
+                    <Text style={[styles.hashText, { color: theme.semantics.sectionTitle }]}>
+                      {tag}
+                    </Text>
+                    <Text style={[styles.hashMeta, { color: theme.textMuted }]}>
+                      Open posts with this tag
+                    </Text>
                   </View>
-                  <Ionicons name="trending-up" size={iconSize.sm} color={colors.primary.teal} />
+                  <Ionicons name="trending-up" size={iconSize.sm} color={theme.primary} />
                 </TouchableOpacity>
               );
             }
@@ -452,7 +548,7 @@ export default function SearchScreen() {
               const thumb = s.thumbnailUrl || s.mediaUrl;
               return (
                 <TouchableOpacity
-                  style={styles.soundRow}
+                  style={[styles.soundRow, { borderBottomColor: theme.semantics.sectionDivider }]}
                   onPress={() => router.push(`/sound/${encodeURIComponent(s.postId)}`)}
                   activeOpacity={0.7}
                 >
@@ -460,27 +556,27 @@ export default function SearchScreen() {
                     {thumb ? (
                       <Image
                         source={{ uri: thumb }}
-                        style={styles.soundThumb}
+                        style={[styles.soundThumb, { backgroundColor: theme.card }]}
                         contentFit="cover"
                         {...pulseImageListThumbProps}
                       />
                     ) : (
-                      <View style={[styles.soundThumb, styles.soundThumbPh]}>
-                        <Ionicons name="musical-notes" size={22} color={colors.dark.textMuted} />
+                      <View style={[styles.soundThumb, styles.soundThumbPh, { backgroundColor: theme.card }]}>
+                        <Ionicons name="musical-notes" size={22} color={theme.textMuted} />
                       </View>
                     )}
                     <SoundPreviewBadge id={s.postId} url={s.mediaUrl} style={styles.previewBadgePos} />
                   </View>
                   <View style={styles.soundBody}>
-                    <Text style={styles.soundTitle} numberOfLines={2}>
+                    <Text style={[styles.soundTitle, { color: theme.text }]} numberOfLines={2}>
                       {s.soundTitle}
                     </Text>
-                    <Text style={styles.soundMeta} numberOfLines={1}>
+                    <Text style={[styles.soundMeta, { color: theme.textMuted }]} numberOfLines={1}>
                       {s.creatorDisplayName}
                       {s.remixCount > 0 ? ` · ${formatCount(s.remixCount)} remixes` : ''}
                     </Text>
                   </View>
-                  <Ionicons name="chevron-forward" size={20} color={colors.dark.textMuted} />
+                  <Ionicons name="chevron-forward" size={20} color={theme.textMuted} />
                 </TouchableOpacity>
               );
             }
@@ -488,7 +584,7 @@ export default function SearchScreen() {
             const thumb = v.thumbnailUrl || v.mediaUrl;
             return (
               <TouchableOpacity
-                style={styles.soundRow}
+                style={[styles.soundRow, { borderBottomColor: theme.semantics.sectionDivider }]}
                 onPress={() => router.push(`/sound/${encodeURIComponent(v.postId)}`)}
                 activeOpacity={0.7}
               >
@@ -499,26 +595,26 @@ export default function SearchScreen() {
                   {thumb ? (
                     <Image
                       source={{ uri: thumb }}
-                      style={styles.soundThumb}
+                      style={[styles.soundThumb, { backgroundColor: theme.card }]}
                       contentFit="cover"
                       {...pulseImageListThumbProps}
                     />
                   ) : (
-                    <View style={[styles.soundThumb, styles.soundThumbPh]}>
+                    <View style={[styles.soundThumb, styles.soundThumbPh, { backgroundColor: theme.card }]}>
                       <Ionicons name="flame" size={22} color={colors.primary.gold} />
                     </View>
                   )}
                   <SoundPreviewBadge id={v.postId} url={v.mediaUrl} style={styles.previewBadgePos} />
                 </View>
                 <View style={styles.soundBody}>
-                  <Text style={styles.soundTitle} numberOfLines={2}>
+                  <Text style={[styles.soundTitle, { color: theme.text }]} numberOfLines={2}>
                     {v.soundTitle}
                   </Text>
-                  <Text style={styles.soundMeta} numberOfLines={1}>
+                  <Text style={[styles.soundMeta, { color: theme.textMuted }]} numberOfLines={1}>
                     {v.creatorDisplayName} · {formatCount(v.remixCount7d)} new clips this week
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={20} color={colors.dark.textMuted} />
+                <Ionicons name="chevron-forward" size={20} color={theme.textMuted} />
               </TouchableOpacity>
             );
           }}
@@ -526,8 +622,8 @@ export default function SearchScreen() {
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             <View style={styles.emptyList}>
-              <Ionicons name="musical-notes-outline" size={40} color={colors.dark.textMuted} />
-              <Text style={styles.emptyText}>
+              <Ionicons name="musical-notes-outline" size={40} color={theme.textMuted} />
+              <Text style={[styles.emptyText, { color: theme.textMuted }]}>
                 {tab === 'Viral Songs'
                   ? 'No trending sounds this week yet. Post a video and let others film with your audio.'
                   : 'No results. Try different keywords.'}
@@ -537,6 +633,7 @@ export default function SearchScreen() {
         />
       )}
     </View>
+    </PVPageBackground>
   );
 }
 

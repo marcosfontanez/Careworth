@@ -64,6 +64,10 @@ export type ShopItemRow = {
   rank_place?: number | null;
   is_retired?: boolean;
   prestige_score?: number;
+  /** When true, border may be unlocked with available Diamonds (migration 305). */
+  diamond_unlock_enabled?: boolean;
+  /** Diamonds debited from diamonds_available; server is source of truth. */
+  diamond_price?: number | null;
 };
 
 export type UserInventoryRow = {
@@ -130,4 +134,10 @@ export function totalSparkBalance(w: SparkWalletRow | null | undefined): number 
 export function totalDiamondBalance(w: DiamondWalletRow | null | undefined): number {
   if (!w) return 0;
   return walletAmount(w.diamonds_pending) + walletAmount(w.diamonds_available);
+}
+
+/** Spendable Diamonds for in-app unlocks (never includes pending). */
+export function availableDiamondBalance(w: DiamondWalletRow | null | undefined): number {
+  if (!w) return 0;
+  return walletAmount(w.diamonds_available);
 }

@@ -9,7 +9,6 @@
  */
 
 import { shouldBootstrapLiveKitNative } from '@/lib/expoRuntime';
-import { liveKitConfigured } from '@/lib/liveKitConfig';
 import { mintLiveKitCredentials } from '@/services/live/liveKitToken';
 
 export type VideoRole = 'host' | 'viewer';
@@ -95,15 +94,11 @@ export const LiveKitVideoProvider: VideoProvider = {
   },
 };
 
-function liveKitConfiguredForProvider(): boolean {
-  if (!shouldBootstrapLiveKitNative()) return false;
-  return liveKitConfigured();
-}
-
 /**
- * Active provider — LiveKit when `EXPO_PUBLIC_LIVEKIT_URL` is set (dev/EAS),
- * otherwise mock thumbnail-only behaviour for founders without Cloud wired yet.
+ * Active provider — LiveKit on native dev/EAS builds (server mint returns WSS URL).
+ * Mock is used on web and Expo Go where WebRTC native modules are unavailable.
+ * `EXPO_PUBLIC_LIVEKIT_URL` is optional diagnostics only — do not gate the provider.
  */
-export const videoProvider: VideoProvider = liveKitConfiguredForProvider()
+export const videoProvider: VideoProvider = shouldBootstrapLiveKitNative()
   ? LiveKitVideoProvider
   : MockVideoProvider;

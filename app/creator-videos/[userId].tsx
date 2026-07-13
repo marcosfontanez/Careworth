@@ -6,11 +6,18 @@ import {
   TouchableOpacity,
   StyleSheet,
   Dimensions,
-  Alert,
   Platform,
   RefreshControl,
   ActivityIndicator,
 } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { openPulsePage } from '@/lib/navigation/pulsePageRoutes';
@@ -21,6 +28,10 @@ import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useQueryClient } from '@tanstack/react-query';
 import { colors, borderRadius, typography, spacing } from '@/theme';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { PVPageBackground } from '@/components/pv/PVPageBackground';
+import { isLightAppThemeKey } from '@/theme/appThemes';
+import { getThemedButtonStyle, getThemedButtonTextColor } from '@/theme/appThemeSemantics';
 import { formatCount } from '@/utils/format';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUserPosts, useUser } from '@/hooks/useQueries';
@@ -52,6 +63,56 @@ const COL_W = (SCREEN_W - PAD * 2 - GAP) / 2;
 const THUMB_H = COL_W * 1.45;
 const ROW_H = THUMB_H + GAP;
 const AVATAR_SIZE = 88;
+const HIGHLIGHT_MS = 4200;
+
+function CreatorVideoGridHighlight({
+  active,
+  accentColor = colors.primary.accentCyan,
+}: {
+  active: boolean;
+  accentColor?: string;
+}) {
+  const pulse = useSharedValue(0);
+
+  useEffect(() => {
+    if (active) {
+      pulse.value = withRepeat(
+        withSequence(
+          withTiming(1, { duration: 700, easing: Easing.inOut(Easing.ease) }),
+          withTiming(0.25, { duration: 700, easing: Easing.inOut(Easing.ease) }),
+        ),
+        -1,
+        false,
+      );
+    } else {
+      pulse.value = withTiming(0, { duration: 180 });
+    }
+  }, [active, pulse]);
+
+  const ringStyle = useAnimatedStyle(() => ({
+    opacity: 0.55 + pulse.value * 0.45,
+    transform: [{ scale: 1 + pulse.value * 0.025 }],
+  }));
+
+  const glowStyle = useAnimatedStyle(() => ({
+    opacity: 0.2 + pulse.value * 0.35,
+  }));
+
+  if (!active) return null;
+
+  return (
+    <>
+      <Animated.View
+        style={[styles.highlightGlow, glowStyle, { backgroundColor: `${accentColor}38`, shadowColor: accentColor }]}
+        pointerEvents="none"
+      />
+      <Animated.View
+        style={[styles.highlightRing, ringStyle, { borderColor: accentColor, shadowColor: accentColor }]}
+        pointerEvents="none"
+      />
+    </>
+  );
+}
 
 function openCreatorFeed(
   router: ReturnType<typeof useRouter>,
@@ -83,7 +144,12 @@ export default function CreatorVideosGridScreen() {
   const [sort, setSort] = useState<CreatorVideoSort>('newest');
   const [pulseHistoryOpen, setPulseHistoryOpen] = useState(false);
   const listRef = useRef<FlatList<Post>>(null);
-  /** Shared by banner + alert so dismissing one cancels the other (effect cleanup clears pending Alert). */
+  const listHeaderHeightRef = useRef(0);
+  /** Measured grid row stride (cell height + vertical gap) — defaults to math estimate. */
+  const rowHeightRef = useRef(ROW_H);
+  const [highlightPostId, setHighlightPostId] = useState<string | null>(null);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** Shared by banner so dismissing hides the jump offer for this session. */
   const [jumpOfferDismissed, setJumpOfferDismissed] = useState(false);
 
   const isOwner = !!authUser?.id && creatorId === authUser.id;
@@ -132,57 +198,82 @@ export default function CreatorVideosGridScreen() {
 
   useEffect(() => {
     setJumpOfferDismissed(false);
+    setHighlightPostId(null);
   }, [fromPostId, creatorId]);
+
+  useEffect(
+    () => () => {
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    },
+    [],
+  );
 
   const headerTitle = 'Videos';
 
+  const { currentTheme: theme } = useAppTheme();
+  const lightTabs = isLightAppThemeKey(theme.key);
+  const ui = useMemo(
+    () => ({
+      container: { backgroundColor: theme.background },
+      header: {
+        borderBottomColor: theme.border,
+        backgroundColor: theme.semantics.headerBackground,
+      },
+      headerTitle: { color: theme.text },
+      hero: { borderBottomColor: theme.divider },
+      avatar: { backgroundColor: theme.semantics.cardMutedBackground },
+      avatarRing: { borderColor: `${theme.primary}73` },
+      displayName: { color: theme.text },
+      blurb: { color: theme.textMuted },
+      empty: { color: theme.textMuted },
+      thumb: { backgroundColor: theme.semantics.cardMutedBackground },
+      thumbHighlighted: { borderColor: theme.primary },
+      fromPostBanner: {
+        backgroundColor: theme.semantics.cardMutedBackground,
+        borderColor: `${theme.primary}59`,
+      },
+      fromPostBannerText: { color: theme.text },
+      fromPostBannerGhost: { borderColor: theme.border },
+      fromPostBannerGhostText: { color: theme.textMuted },
+      fromPostBannerPrimary: getThemedButtonStyle(theme, 'primary'),
+      fromPostBannerPrimaryText: { color: getThemedButtonTextColor(theme, 'primary') },
+      highlightGlow: {
+        backgroundColor: `${theme.primary}38`,
+        shadowColor: theme.primary,
+      },
+      highlightRing: {
+        borderColor: theme.primary,
+        shadowColor: theme.primary,
+      },
+    }),
+    [theme],
+  );
+
+  /**
+   * Virtualized FlatList only mounts ~20 cells initially — `scrollToIndex(41)` throws
+   * before `onScrollToIndexFailed` runs. Offset scroll works for any index.
+   */
   const scrollGridToPostIndex = useCallback((index: number) => {
+    if (index < 0 || index >= sortedVideos.length) return;
+
+    const headerH = listHeaderHeightRef.current;
     const row = Math.floor(index / 2);
-    const offset = Math.max(0, row * ROW_H - 12);
+    const rowHeight = rowHeightRef.current;
+    const offset = Math.max(0, headerH + row * rowHeight - 72);
+
     requestAnimationFrame(() => {
       listRef.current?.scrollToOffset({ offset, animated: true });
     });
-  }, []);
+  }, [sortedVideos.length]);
 
-  useEffect(() => {
-    if (!fromPostId || jumpOfferDismissed || postsLoading || privacyGateLoading) return;
-    if (privateBlocked) return;
+  const focusGridOnFromPost = useCallback(() => {
     if (fromPostIdx < 0) return;
-    let cancelled = false;
-    const t = setTimeout(() => {
-      if (cancelled) return;
-      Alert.alert(
-        'Watch this video?',
-        'Open a scrollable feed of all their videos starting from the clip you were watching.',
-        [
-          {
-            text: 'Not now',
-            style: 'cancel',
-            onPress: () => setJumpOfferDismissed(true),
-          },
-          {
-            text: 'Watch',
-            onPress: () => {
-              setJumpOfferDismissed(true);
-              openCreatorFeed(router, creatorId, fromPostId, sort);
-            },
-          },
-        ],
-      );
-    }, 350);
-    return () => {
-      cancelled = true;
-      clearTimeout(t);
-    };
-  }, [
-    fromPostId,
-    fromPostIdx,
-    jumpOfferDismissed,
-    postsLoading,
-    privacyGateLoading,
-    privateBlocked,
-    scrollGridToPostIndex,
-  ]);
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    scrollGridToPostIndex(fromPostIdx);
+    setHighlightPostId(fromPostId);
+    if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+    highlightTimerRef.current = setTimeout(() => setHighlightPostId(null), HIGHLIGHT_MS);
+  }, [fromPostId, fromPostIdx, scrollGridToPostIndex]);
 
   const showFromPostJumpBanner =
     Boolean(fromPostId) &&
@@ -191,6 +282,12 @@ export default function CreatorVideosGridScreen() {
     !postsLoading &&
     !privacyGateLoading &&
     !privateBlocked;
+
+  useEffect(() => {
+    if (!showFromPostJumpBanner) {
+      listHeaderHeightRef.current = 0;
+    }
+  }, [showFromPostJumpBanner]);
 
   const onPullRefresh = useCallback(async () => {
     if (!creatorId) return;
@@ -205,35 +302,38 @@ export default function CreatorVideosGridScreen() {
 
   if (!creatorId) {
     return (
-      <View style={[styles.container, styles.centered]}>
-        <Text style={styles.muted}>Could not load videos.</Text>
-      </View>
+      <PVPageBackground themed style={styles.fill}>
+        <View style={[styles.container, styles.centered, ui.container]}>
+          <Text style={[styles.muted, { color: theme.textMuted }]}>Could not load videos.</Text>
+        </View>
+      </PVPageBackground>
     );
   }
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
+    <PVPageBackground themed style={styles.fill}>
+    <View style={[styles.container, ui.container, { paddingTop: insets.top }]}>
+      <View style={[styles.header, ui.header]}>
         <TouchableOpacity onPress={() => router.back()} hitSlop={12} accessibilityLabel="Back">
-          <Ionicons name="chevron-back" size={26} color={colors.dark.text} />
+          <Ionicons name="chevron-back" size={26} color={theme.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle} numberOfLines={1}>
+        <Text style={[styles.headerTitle, ui.headerTitle]} numberOfLines={1}>
           {headerTitle}
         </Text>
         <View style={{ width: 34 }} />
       </View>
 
       {privateBlocked ? (
-        <Text style={styles.blurb}>
+        <Text style={[styles.blurb, ui.blurb]}>
           This account has a private profile — videos are hidden.
         </Text>
       ) : null}
 
       {!privateBlocked && creatorId ? (
-        <View style={styles.hero}>
+        <View style={[styles.hero, ui.hero]}>
           {profileLoading && profile === undefined ? (
             <View style={styles.heroLoading}>
-              <ActivityIndicator color={colors.primary.teal} />
+              <ActivityIndicator color={theme.primary} />
             </View>
           ) : (
             <>
@@ -247,15 +347,15 @@ export default function CreatorVideosGridScreen() {
                 <View style={styles.avatarInner}>
                   <Image
                     source={{ uri: avatarThumb(profile?.avatarUrl, AVATAR_SIZE) }}
-                    style={styles.avatar}
+                    style={[styles.avatar, ui.avatar]}
                     contentFit="cover"
                     transition={120}
                     {...pulseImageListThumbProps}
                   />
-                  <View style={styles.avatarRing} pointerEvents="none" />
+                  <View style={[styles.avatarRing, ui.avatarRing]} pointerEvents="none" />
                 </View>
               </TouchableOpacity>
-              <Text style={styles.displayName} numberOfLines={1}>
+              <Text style={[styles.displayName, ui.displayName]} numberOfLines={1}>
                 {profile?.displayName?.trim() ||
                   (profile?.username ? `@${profile.username}` : 'Creator')}
               </Text>
@@ -270,7 +370,7 @@ export default function CreatorVideosGridScreen() {
               </View>
               <View style={styles.sortRow}>
                 <TopSegmentTabs
-                  appearance="onLight"
+                  appearance={lightTabs ? 'onLight' : 'dark'}
                   tabs={[
                     { key: 'newest', label: 'Newest' },
                     { key: 'popular', label: 'Most popular' },
@@ -287,42 +387,47 @@ export default function CreatorVideosGridScreen() {
       {postsLoading || privacyGateLoading ? (
         <LoadingState />
       ) : videos.length === 0 ? (
-        <Text style={styles.empty}>
+        <Text style={[styles.empty, ui.empty]}>
           {privateBlocked ? 'This profile is private.' : 'No videos on this profile yet.'}
         </Text>
       ) : (
         <FlatList
           ref={listRef}
           data={sortedVideos}
+          extraData={highlightPostId}
           keyExtractor={(item) => item.id}
           numColumns={2}
           columnWrapperStyle={{ gap: GAP, paddingHorizontal: PAD }}
           contentContainerStyle={{ paddingBottom: insets.bottom + 24, gap: GAP }}
           ListHeaderComponent={
             showFromPostJumpBanner ? (
-              <View style={styles.fromPostBanner}>
-                <Text style={styles.fromPostBannerText}>
-                  Open a scrollable feed starting from the video you were watching?
+              <View
+                style={[styles.fromPostBanner, ui.fromPostBanner]}
+                onLayout={(e) => {
+                  listHeaderHeightRef.current = e.nativeEvent.layout.height + GAP;
+                }}
+              >
+                <Text style={[styles.fromPostBannerText, ui.fromPostBannerText]}>
+                  Open a scrollable feed starting from the video you were watching
                 </Text>
                 <View style={styles.fromPostBannerActions}>
                   <TouchableOpacity
-                    style={styles.fromPostBannerGhost}
+                    style={[styles.fromPostBannerGhost, ui.fromPostBannerGhost]}
                     onPress={() => setJumpOfferDismissed(true)}
                     accessibilityRole="button"
-                    accessibilityLabel="Dismiss watch feed banner"
+                    accessibilityLabel="Dismiss locate video banner"
                   >
-                    <Text style={styles.fromPostBannerGhostText}>Not now</Text>
+                    <Text style={[styles.fromPostBannerGhostText, ui.fromPostBannerGhostText]}>Not now</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={styles.fromPostBannerPrimary}
+                    style={[styles.fromPostBannerPrimary, ui.fromPostBannerPrimary]}
                     onPress={() => {
-                      setJumpOfferDismissed(true);
-                      openCreatorFeed(router, creatorId, fromPostId, sort);
+                      focusGridOnFromPost();
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel="Open scrollable creator video feed"
+                    accessibilityLabel="Scroll to the video you were watching"
                   >
-                    <Text style={styles.fromPostBannerPrimaryText}>Watch</Text>
+                    <Text style={[styles.fromPostBannerPrimaryText, ui.fromPostBannerPrimaryText]}>Watch</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -334,23 +439,29 @@ export default function CreatorVideosGridScreen() {
           windowSize={CREATOR_VIDEOS_GRID_WINDOW.windowSize}
           updateCellsBatchingPeriod={50}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onPullRefresh} tintColor={colors.primary.teal} />
+            <RefreshControl refreshing={refreshing} onRefresh={onPullRefresh} tintColor={theme.primary} />
           }
-          onScrollToIndexFailed={({ index }) => {
-            scrollGridToPostIndex(index);
-          }}
-          renderItem={({ item: p }) => (
-            <View style={styles.cell}>
+          renderItem={({ item: p }) => {
+            const highlighted = p.id === highlightPostId;
+            return (
+            <View
+              style={styles.cell}
+              onLayout={(e) => {
+                const h = e.nativeEvent.layout.height;
+                if (h > 4) rowHeightRef.current = h + GAP;
+              }}
+            >
               <TouchableOpacity
-                style={styles.thumbTouch}
+                style={[styles.thumbTouch, highlighted && styles.thumbTouchHighlighted, highlighted && ui.thumbHighlighted]}
                 onPress={() => openCreatorFeed(router, creatorId, p.id, sort)}
                 activeOpacity={0.85}
               >
                 <RecentMediaThumb
                   post={p}
-                  style={styles.thumb}
+                  style={[styles.thumb, ui.thumb]}
                   preferStaticAndroidVideoTile={Platform.OS === 'android'}
                 />
+                <CreatorVideoGridHighlight active={highlighted} accentColor={theme.primary} />
                 <FeedClipAttributionBadge post={p} />
                 <LinearGradient
                   colors={['transparent', 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0.9)']}
@@ -370,7 +481,8 @@ export default function CreatorVideosGridScreen() {
                 </View>
               </TouchableOpacity>
             </View>
-          )}
+            );
+          }}
         />
       )}
       <PulseHistorySheet
@@ -381,11 +493,13 @@ export default function CreatorVideosGridScreen() {
         onClose={() => setPulseHistoryOpen(false)}
       />
     </View>
+    </PVPageBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.dark.bg },
+  fill: { flex: 1 },
+  container: { flex: 1 },
   centered: { justifyContent: 'center', alignItems: 'center' },
   muted: { color: colors.dark.textMuted },
   header: {
@@ -461,7 +575,31 @@ const styles = StyleSheet.create({
   },
   empty: { fontSize: 14, color: colors.dark.textMuted, paddingHorizontal: 16, marginTop: 12 },
   cell: { width: COL_W, position: 'relative' },
-  thumbTouch: { borderRadius: borderRadius.xl, overflow: 'hidden' },
+  thumbTouch: { borderRadius: borderRadius.xl, overflow: 'hidden', position: 'relative' },
+  thumbTouchHighlighted: {
+    borderWidth: 2,
+    borderColor: colors.primary.accentCyan,
+  },
+  highlightGlow: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: borderRadius.xl,
+    backgroundColor: 'rgba(34, 211, 238, 0.22)',
+    shadowColor: colors.primary.accentCyan,
+    shadowOpacity: 0.9,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 8,
+  },
+  highlightRing: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: borderRadius.xl,
+    borderWidth: 2.5,
+    borderColor: colors.primary.accentCyan,
+    shadowColor: '#22D3EE',
+    shadowOpacity: 0.95,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 0 },
+  },
   thumb: {
     width: '100%',
     aspectRatio: 1 / 1.45,

@@ -2,6 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as FileSystem from 'expo-file-system/legacy';
 import { Alert, Platform } from 'react-native';
+import { ensureImagePickerCameraAccess } from '@/lib/permissions/requestMediaPermission';
 
 /** Minimum clip length for short-form posts (picker + composer gate when duration is known). */
 export const VIDEO_MIN_SECONDS = 1;
@@ -51,17 +52,15 @@ export async function isMediaUriReadable(
 
 async function ensurePermission(type: 'camera' | 'library'): Promise<boolean> {
   if (type === 'camera') {
-    const { status } = await ImagePicker.requestCameraPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Camera access needed', 'Please enable camera access in Settings to take photos and videos.');
-      return false;
-    }
-  } else {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Photo library access needed', 'Please enable photo library access in Settings to select media.');
-      return false;
-    }
+    return ensureImagePickerCameraAccess();
+  }
+  const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (status !== 'granted') {
+    Alert.alert(
+      'Photo library access needed',
+      'Please enable photo library access in Settings to select media.',
+    );
+    return false;
   }
   return true;
 }

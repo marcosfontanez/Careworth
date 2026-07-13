@@ -1,15 +1,20 @@
 import { supabase } from '@/lib/supabase';
+import { platformRateLimitUserMessage } from '@/lib/platformRateLimit';
 import { escapePostgrestIlike } from '@/lib/searchQuery';
 import { parseCircleMetadata, type CircleTopHelper } from '@/lib/circleIdentity';
+import {
+  repairCircleDisplayText,
+  resolveCircleIcon,
+} from '@/lib/circles/circleDisplayEncoding';
 import type { Community } from '@/types';
 
 export function rowToCommunity(row: any): Community {
   return {
     id: row.id,
     slug: row.slug,
-    name: row.name,
-    description: row.description,
-    icon: row.icon,
+    name: repairCircleDisplayText(row.name),
+    description: repairCircleDisplayText(row.description),
+    icon: resolveCircleIcon(row.slug, row.icon),
     accentColor: row.accent_color,
     bannerUrl: row.banner_url,
     memberCount: row.member_count,
@@ -199,16 +204,21 @@ export const communitiesService = {
       .maybeSingle();
 
     if (existing) {
-      await supabase.from('community_members').delete().eq('id', existing.id);
+      const { error } = await supabase.from('community_members').delete().eq('id', existing.id);
+      if (error) {
+        throw new Error(platformRateLimitUserMessage(error) ?? error.message);
+      }
       return false;
-    } else {
-      await supabase.from('community_members').insert({
-        user_id: userId,
-        community_id: communityId,
-        notify_new_posts: notifyNewPosts,
-      });
-      return true;
     }
+    const { error } = await supabase.from('community_members').insert({
+      user_id: userId,
+      community_id: communityId,
+      notify_new_posts: notifyNewPosts,
+    });
+    if (error) {
+      throw new Error(platformRateLimitUserMessage(error) ?? error.message);
+    }
+    return true;
   },
 
   /** Authoritative single-row membership check (independent of the cached joined-ids list). */

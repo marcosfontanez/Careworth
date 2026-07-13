@@ -12,6 +12,7 @@ export type PulseShopAction =
   | 'fulfill_spark_pack'
   | 'fulfill_border_self'
   | 'fulfill_border_gift'
+  | 'fulfill_theme_pack'
   | 'send_creator_gift';
 
 export type PulseShopRequest = {

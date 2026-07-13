@@ -13,6 +13,16 @@ export function rpcEconomyClaimFreeShopBorder(p_shop_item_id: string) {
   return supabase.rpc('economy_claim_free_shop_border', { p_shop_item_id });
 }
 
+export function rpcEconomyUnlockBorderWithDiamonds(params: {
+  p_shop_item_id: string;
+  p_idempotency_key: string;
+}) {
+  return supabase.rpc('economy_unlock_border_with_diamonds', {
+    p_shop_item_id: params.p_shop_item_id,
+    p_idempotency_key: params.p_idempotency_key,
+  });
+}
+
 export function rpcEconomyEquipBorder(p_inventory_item_id: string) {
   return supabase.rpc('economy_equip_border', { p_inventory_item_id });
 }

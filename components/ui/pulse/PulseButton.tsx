@@ -12,6 +12,10 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { Retro80sThemedButton } from '@/components/theme/retro80s/Retro80sThemedControl';
+import { HealthcareHorrorStoriesThemedButton } from '@/components/theme/healthcareHorrorStories/HealthcareHorrorStoriesThemedControl';
+import { isHealthcareHorrorStoriesThemeKey, isRetro80sThemeKey } from '@/theme/appThemes';
 import {
   pulseColors,
   pulseGradients,
@@ -50,7 +54,36 @@ export function PulseButton({
   style,
   accessibilityLabel,
 }: Props) {
+  const { currentTheme: theme } = useAppTheme();
+  const retro = isRetro80sThemeKey(theme.key);
+  const horror = isHealthcareHorrorStoriesThemeKey(theme.key);
   const isDisabled = disabled || loading;
+
+  if (retro && (variant === 'primary' || variant === 'secondary') && !loading) {
+    return (
+      <Retro80sThemedButton
+        theme={theme}
+        label={label}
+        onPress={onPress ? () => onPress({} as GestureResponderEvent) : undefined}
+        variant={variant === 'primary' ? 'primary' : 'secondary'}
+        disabled={isDisabled}
+        style={[fullWidth && styles.fullWidth, style]}
+      />
+    );
+  }
+
+  if (horror && (variant === 'primary' || variant === 'secondary') && !loading) {
+    return (
+      <HealthcareHorrorStoriesThemedButton
+        theme={theme}
+        label={label}
+        onPress={onPress ? () => onPress({} as GestureResponderEvent) : undefined}
+        variant={variant === 'primary' ? 'primary' : 'secondary'}
+        disabled={isDisabled}
+        style={[fullWidth && styles.fullWidth, style]}
+      />
+    );
+  }
 
   const content = (
     <View style={[styles.row, fullWidth && styles.fullWidth]}>

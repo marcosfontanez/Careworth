@@ -21,6 +21,7 @@ import { useToast } from '@/components/ui/Toast';
 import { saveDraft, loadDraft, clearDraft, type DraftData } from '@/lib/drafts';
 import { subscribeComposerDraftFlush } from '@/lib/draftAppStateFlush';
 import type { MediaAsset } from '@/lib/media';
+import { ensureImagePickerCameraAccess } from '@/lib/permissions/requestMediaPermission';
 import { analytics } from '@/lib/analytics';
 import { queryClient } from '@/lib/queryClient';
 import { invalidatePostRelatedQueries } from '@/lib/invalidatePostQueries';
@@ -44,6 +45,14 @@ import { BeforeAfterPreview, BeforeAfterToggle } from '@/components/create/Befor
 import { SmartCoverHint } from '@/components/create/SmartCoverHint';
 import { LayoutTemplatePicker, type PhotoLayoutPreset } from '@/components/create/LayoutTemplatePicker';
 import { PreviewOnlyCallout } from '@/components/create/PreviewOnlyCallout';
+import { PostSoundComposerRow } from '@/components/create/PostSoundComposerRow';
+import { PostSoundPickerSheet } from '@/components/create/PostSoundPickerSheet';
+import { PostSoundCreditSheet } from '@/components/create/PostSoundCreditSheet';
+import { postSoundAttachmentToCreateFields } from '@/lib/postSound/payload';
+import { resolveSoundAttachmentForPublish } from '@/lib/postSound/resolveSoundForPublish';
+import type { PostSoundAttachment } from '@/lib/postSound/types';
+import { isUploadSoundCreditComplete } from '@/lib/postSound/credit';
+import { buildPulseverseAttachmentFromPost } from '@/lib/postSound/buildPulseverseAttachment';
 
 const SCREEN_W = Dimensions.get('window').width;
 const SLIDE_W = SCREEN_W - 32;
@@ -66,9 +75,14 @@ function buildSourcesBlock(citations: EducationCitation[]): string {
 export default function CreateImageScreen() {
   const router = useRouter();
   const navigation = useNavigation();
-  const params = useLocalSearchParams<{ communityId?: string; communityName?: string; communitySlug?: string }>();
+  const params = useLocalSearchParams<{
+    communityId?: string;
+    communityName?: string;
+    communitySlug?: string;
+    soundPostId?: string;
+  }>();
   const insets = useSafeAreaInsets();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const toast = useToast();
   const [caption, setCaption] = useState('');
   const [hashtags, setHashtags] = useState('');
@@ -94,6 +108,34 @@ export default function CreateImageScreen() {
   const [layoutPreset, setLayoutPreset] = useState<PhotoLayoutPreset>('carousel');
   /** Avoid autosave / clearDraft races before `loadDraft('image')` finishes. */
   const [draftBootstrapped, setDraftBootstrapped] = useState(false);
+  const [soundAttachment, setSoundAttachment] = useState<PostSoundAttachment | null>(null);
+  const [soundPickerOpen, setSoundPickerOpen] = useState(false);
+  const [pendingUploadCredit, setPendingUploadCredit] = useState<PostSoundAttachment | null>(null);
+  const preselectedSoundPostId = useMemo(() => {
+    const raw = params.soundPostId;
+    const v = Array.isArray(raw) ? raw[0] : raw;
+    return v?.trim() ?? '';
+  }, [params.soundPostId]);
+  const preselectedSoundApplied = useRef(false);
+
+  useEffect(() => {
+    if (!preselectedSoundPostId || preselectedSoundApplied.current || soundAttachment) return;
+    preselectedSoundApplied.current = true;
+    let cancelled = false;
+    (async () => {
+      try {
+        const source = await postsService.getById(preselectedSoundPostId, user?.id ?? null);
+        if (cancelled || !source) return;
+        const attachment = buildPulseverseAttachmentFromPost(source);
+        if (attachment) setSoundAttachment(attachment);
+      } catch {
+        /* optional preload */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [preselectedSoundPostId, soundAttachment, user?.id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -141,6 +183,14 @@ export default function CreateImageScreen() {
           setPrivacy(draft.privacyPhoto);
         }
         if (typeof draft.commentsOnPhoto === 'boolean') setCommentsOn(draft.commentsOnPhoto);
+        if (draft.postSoundAttachment) {
+          try {
+            const parsed = JSON.parse(draft.postSoundAttachment) as PostSoundAttachment;
+            if (parsed?.id && parsed?.title && parsed?.source) setSoundAttachment(parsed);
+          } catch {
+            /* ignore stale draft */
+          }
+        }
       }
       if (!cancelled) setDraftBootstrapped(true);
     })();
@@ -161,6 +211,7 @@ export default function CreateImageScreen() {
     if (photoFrame !== 'none') return true;
     if (colorMatchOn) return true;
     if (beforeAfter) return true;
+    if (soundAttachment) return true;
     return false;
   }, [
     caption,
@@ -177,6 +228,7 @@ export default function CreateImageScreen() {
     photoFrame,
     colorMatchOn,
     beforeAfter,
+    soundAttachment,
   ]);
 
   const unsavedLeaveRef = useRef(hasComposerDraft);
@@ -197,6 +249,9 @@ export default function CreateImageScreen() {
       imageColorMatch: colorMatchOn,
       imageBeforeAfter: beforeAfter,
     };
+    if (soundAttachment) {
+      payload.postSoundAttachment = JSON.stringify(soundAttachment);
+    }
     if (scheduledAt) payload.scheduledAtIso = scheduledAt.toISOString();
     if (citations.length > 0) payload.educationCitationsDraft = citations;
     return payload;
@@ -215,6 +270,7 @@ export default function CreateImageScreen() {
     photoFrame,
     colorMatchOn,
     beforeAfter,
+    soundAttachment,
   ]);
 
   useEffect(() => {
@@ -296,11 +352,8 @@ export default function CreateImageScreen() {
   };
 
   const takePhoto = async () => {
-    const { status } = await ImagePicker.requestCameraPermissionsAsync();
-    if (status !== 'granted') {
-      toast.show('Camera access needed', 'error');
-      return;
-    }
+    const ok = await ensureImagePickerCameraAccess();
+    if (!ok) return;
 
     const result = await ImagePicker.launchCameraAsync({
       mediaTypes: ['images'],
@@ -392,6 +445,11 @@ export default function CreateImageScreen() {
       return;
     }
 
+    if (soundAttachment?.source === 'uploaded_sound' && !isUploadSoundCreditComplete(soundAttachment)) {
+      toast.show('Add sound credit before posting — tap Edit credit on your sound', 'error');
+      return;
+    }
+
     setPosting(true);
     try {
       let tags = parseHashtagsFromText(hashtags);
@@ -438,6 +496,23 @@ export default function CreateImageScreen() {
 
       const scheduleIso = scheduledAt ? scheduledAt.toISOString() : null;
 
+      let resolvedSound = soundAttachment;
+      if (resolvedSound?.source === 'uploaded_sound') {
+        try {
+          resolvedSound = await resolveSoundAttachmentForPublish(user.id, resolvedSound);
+        } catch (soundUploadErr: unknown) {
+          console.warn('Sound upload failed:', soundUploadErr);
+          toast.show('Sound upload failed — try again or post without sound', 'error');
+          return;
+        }
+        if (!resolvedSound?.mediaUrl?.trim()) {
+          toast.show('Could not upload sound — try again or remove it', 'error');
+          return;
+        }
+      }
+
+      const soundFields = postSoundAttachmentToCreateFields(resolvedSound);
+
       await postsService.create({
         creator_id: user.id,
         type: mediaUrl ? 'image' : 'text',
@@ -465,10 +540,23 @@ export default function CreateImageScreen() {
         scheduled_at: scheduleIso,
         scheduled_status: scheduleIso ? 'scheduled' : 'live',
         comments_disabled: !commentsOn || undefined,
+        ...soundFields,
       });
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       analytics.track('post_created', { type: mediaUrl ? 'image' : 'text' });
+      if (soundAttachment) {
+        analytics.track('creator_post_published_with_sound', {
+          source: soundAttachment.source,
+          from_video: Boolean(soundAttachment.fromVideo),
+        });
+        if (soundAttachment.source === 'pulseverse_sound' && soundAttachment.sourcePostId) {
+          analytics.track('post_published_with_reused_sound', {
+            sound_post_id: soundAttachment.sourcePostId,
+            surface: 'photo_composer',
+          });
+        }
+      }
       clearDraft('image');
       await invalidatePostRelatedQueries(queryClient, { creatorId: user.id });
       if (communityId) {
@@ -745,6 +833,23 @@ export default function CreateImageScreen() {
           </TouchableOpacity>
         </View>
 
+        {images.length > 0 ? (
+          <View style={styles.fieldGroup}>
+            <PostSoundComposerRow
+              attachment={soundAttachment}
+              onAdd={() => setSoundPickerOpen(true)}
+              onChange={() => setSoundPickerOpen(true)}
+              onUpdateAttachment={setSoundAttachment}
+              userDisplayName={profile?.displayName}
+              onRemove={() => {
+                setSoundAttachment(null);
+                analytics.track('creator_sound_removed', { surface: 'photo_composer' });
+              }}
+              disabled={posting}
+            />
+          </View>
+        ) : null}
+
         <View style={styles.fieldGroup}>
           <AccentComposerFrame
             accentColor={colors.primary.teal}
@@ -831,6 +936,30 @@ export default function CreateImageScreen() {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      <PostSoundPickerSheet
+        visible={soundPickerOpen}
+        userId={user?.id}
+        userDisplayName={profile?.displayName}
+        currentAttachment={soundAttachment}
+        onClose={() => setSoundPickerOpen(false)}
+        onSelect={setSoundAttachment}
+        onUploadPicked={(attachment) => {
+          setSoundPickerOpen(false);
+          setPendingUploadCredit(attachment);
+        }}
+      />
+
+      <PostSoundCreditSheet
+        visible={Boolean(pendingUploadCredit)}
+        attachment={pendingUploadCredit}
+        userDisplayName={profile?.displayName}
+        onClose={() => setPendingUploadCredit(null)}
+        onSave={(attachment) => {
+          setPendingUploadCredit(null);
+          setSoundAttachment(attachment);
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }

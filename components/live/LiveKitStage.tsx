@@ -24,7 +24,7 @@ import {
 } from 'livekit-client';
 
 import { LiveSceneOverlay } from '@/components/live/LiveSceneOverlay';
-import { requestLiveBroadcastPermissions } from '@/lib/live/liveBroadcastPermissions';
+import { checkLiveBroadcastPermissions } from '@/lib/live/liveBroadcastPermissions';
 import { sceneAllowsCamera, sceneIsFullOverlay, type LiveSceneMode } from '@/lib/live/liveSceneMode';
 import { liveKitAudioDebug } from '@/lib/live/liveKitAudioDebug';
 import { liveKitJoinDebug } from '@/lib/live/liveKitJoinDebug';
@@ -36,7 +36,7 @@ type AttachedRemote = {
 };
 
 async function ensureHostAvPermissions(): Promise<{ mic: boolean; camera: boolean }> {
-  const state = await requestLiveBroadcastPermissions();
+  const state = await checkLiveBroadcastPermissions();
   if (!state.microphone.granted) {
     liveKitAudioDebug.permissionDenied('microphone');
   }
@@ -194,11 +194,25 @@ function LiveKitHostAvController({
   }, [onBroadcastReady]);
 
   useEffect(() => {
-    if (!localParticipant) return;
-    void localParticipant.setCameraEnabled(cameraEnabled).catch((e) => {
-      if (__DEV__) console.warn('[LiveKitStage] setCameraEnabled', e);
-    });
-  }, [localParticipant, cameraEnabled]);
+    if (!room || !localParticipant) return;
+
+    const syncAv = () => {
+      if (room.state !== 'connected') return;
+      void localParticipant.setCameraEnabled(cameraEnabled).catch((e) => {
+        if (__DEV__) console.warn('[LiveKitStage] setCameraEnabled', e);
+      });
+      void localParticipant.setMicrophoneEnabled(!micMuted).catch((e) => {
+        if (__DEV__) console.warn('[LiveKitStage] setMicrophoneEnabled', e);
+      });
+    };
+
+    room.on(RoomEvent.Connected, syncAv);
+    syncAv();
+
+    return () => {
+      room.off(RoomEvent.Connected, syncAv);
+    };
+  }, [room, localParticipant, cameraEnabled, micMuted]);
 
   useEffect(() => {
     if (!flipCameraNonce || !localParticipant || !cameraEnabled) return;
@@ -214,9 +228,6 @@ function LiveKitHostAvController({
 
   useEffect(() => {
     if (!localParticipant) return;
-    void localParticipant.setMicrophoneEnabled(!micMuted).catch((e) => {
-      if (__DEV__) console.warn('[LiveKitStage] setMicrophoneEnabled', e);
-    });
     liveKitAudioDebug.trackMuted('audio', micMuted, 'host-control');
   }, [localParticipant, micMuted]);
 
@@ -306,7 +317,7 @@ function LiveKitVideoFill({ role, hidden }: { role: LiveKitMintRole; hidden?: bo
       style={styles.video}
       trackRef={displayTrackRef}
       objectFit="cover"
-      zOrder={0}
+      zOrder={1}
       mirror={role === 'host'}
     />
   );

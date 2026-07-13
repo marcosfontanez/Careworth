@@ -1,6 +1,9 @@
+/** Production project ref — migrations 286–304 applied (Phase 14). */
+const PRODUCTION_SUPABASE_PROJECT_REF = 'sakrlbmzmfvdywqgyqxh';
+
 /**
- * Dev-only: warn when onboarding WIP runs against hosted production Supabase
- * (migrations 286–303 may not exist there yet).
+ * Dev-only: warn when Metro points at an unexpected hosted Supabase project
+ * (not local, not production). Staging/local are opt-in via `.env.local`.
  */
 export function warnOnboardingWipProductionSupabaseTarget(url: string): void {
   if (typeof __DEV__ === 'undefined' || !__DEV__) return;
@@ -15,17 +18,17 @@ export function warnOnboardingWipProductionSupabaseTarget(url: string): void {
       hostname === '127.0.0.1' ||
       hostname.startsWith('192.168.') ||
       hostname.startsWith('10.') ||
-      hostname.endsWith('.local')
+      hostname.endsWith('.local') ||
+      hostname.startsWith(`${PRODUCTION_SUPABASE_PROJECT_REF}.`)
     ) {
       return;
     }
 
     if (hostname.endsWith('.supabase.co')) {
       console.warn(
-        '[onboarding] WIP onboarding requires local or staging Supabase with migrations 286–303 applied. ' +
-          'A hosted *.supabase.co URL is configured — onboarding profile columns may be missing. ' +
-          'Override EXPO_PUBLIC_SUPABASE_URL in .env.local (simulator: http://127.0.0.1:54321; ' +
-          'physical device: http://<your-computer-LAN-IP>:54321). Restart Metro with --clear after changing env.',
+        '[supabase] Hosted Supabase URL is not production (`sakrlbmzmfvdywqgyqxh`). ' +
+          'If this is intentional (staging), ignore. Otherwise set EXPO_PUBLIC_SUPABASE_URL in `.env.local` ' +
+          'and restart Metro with --clear.',
       );
     }
   } catch {

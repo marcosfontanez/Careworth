@@ -48,6 +48,18 @@ describe('pulseBoardRetention', () => {
     ).toBe(false);
   });
 
+  it('excludes official system weekly entries from the floating pool', () => {
+    const system = shoutout({
+      id: 'sys',
+      authorId: null,
+      entryType: 'system_weekly',
+      source: 'pulseverse',
+    });
+    const user = shoutout({ id: 'u1', authorId: 'visitor-a' });
+    const pool = buildPulseBoardFloatingPool([system, user]);
+    expect(pool.map((s) => s.id)).toEqual(['u1']);
+  });
+
   it('limits floating pool to 12 and max 2 per author', () => {
     const items = Array.from({ length: 20 }, (_, i) =>
       shoutout({

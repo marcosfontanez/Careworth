@@ -17,6 +17,7 @@ import { ViewerStreamInfoPanel } from '@/components/live/viewer/ViewerStreamInfo
 import { useRouter } from 'expo-router';
 import { openPulsePage } from '@/lib/navigation/pulsePageRoutes';
 import { usePulseTapReaction } from '@/hooks/usePulseTapReaction';
+import { useLivePulseBroadcast } from '@/hooks/useLivePulseBroadcast';
 import { pulseColors, pulseRadius, pulseSpacing, pulseTypography } from '@/lib/theme/pulseTheme';
 import type { CreatorSummary, StreamMessage, StreamPinnedMessage, StreamPoll } from '@/types';
 import type { ShopItemRow } from '@/lib/shop/types';
@@ -140,7 +141,6 @@ export function ViewerLivePlayer({
   const [pinDismissed, setPinDismissed] = useState(false);
   const lastGiftIdRef = useRef<string | null>(null);
   const actionLockRef = useRef(false);
-  const { bursts, comboFlash, triggerPulse, dismissBurst } = usePulseTapReaction();
   const router = useRouter();
 
   const anySheetOpen =
@@ -150,6 +150,13 @@ export function ViewerLivePlayer({
     qnaSheetOpen ||
     moreSheetOpen ||
     clipSheetOpen;
+  const { queueTap } = useLivePulseBroadcast(
+    streamId,
+    streamIsLive && broadcastLive && !anySheetOpen,
+  );
+  const { bursts, comboFlash, triggerPulse, dismissBurst } = usePulseTapReaction({
+    onEngagement: queueTap,
+  });
   const pulseDisabled = !streamIsLive || !broadcastLive || anySheetOpen;
 
   const liveLabel = streamConnecting ? 'CONNECTING' : streamIsLive ? 'LIVE' : 'OFFLINE';

@@ -7,6 +7,36 @@ export type Json =
   | Json[]
 
 export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.5"
+  }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
       ad_campaigns: {
@@ -3670,6 +3700,172 @@ export type Database = {
         }
         Relationships: []
       }
+      platform_action_events: {
+        Row: {
+          action_key: string
+          allowed: boolean
+          blocked_reason: string | null
+          created_at: string
+          device_hash: string | null
+          id: string
+          ip_hash: string | null
+          metadata: Json | null
+          rule_id: string | null
+          target_circle_id: string | null
+          target_content_id: string | null
+          target_user_id: string | null
+          user_id: string | null
+        }
+        Insert: {
+          action_key: string
+          allowed?: boolean
+          blocked_reason?: string | null
+          created_at?: string
+          device_hash?: string | null
+          id?: string
+          ip_hash?: string | null
+          metadata?: Json | null
+          rule_id?: string | null
+          target_circle_id?: string | null
+          target_content_id?: string | null
+          target_user_id?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          action_key?: string
+          allowed?: boolean
+          blocked_reason?: string | null
+          created_at?: string
+          device_hash?: string | null
+          id?: string
+          ip_hash?: string | null
+          metadata?: Json | null
+          rule_id?: string | null
+          target_circle_id?: string | null
+          target_content_id?: string | null
+          target_user_id?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "platform_action_events_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "platform_rate_limit_rules"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "platform_action_events_target_user_id_fkey"
+            columns: ["target_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "platform_action_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      platform_cooldowns: {
+        Row: {
+          action_key: string
+          created_at: string
+          expires_at: string
+          id: string
+          reason: string
+          target_circle_id: string | null
+          target_content_id: string | null
+          target_user_id: string | null
+          user_id: string
+        }
+        Insert: {
+          action_key: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          reason: string
+          target_circle_id?: string | null
+          target_content_id?: string | null
+          target_user_id?: string | null
+          user_id: string
+        }
+        Update: {
+          action_key?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          reason?: string
+          target_circle_id?: string | null
+          target_content_id?: string | null
+          target_user_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "platform_cooldowns_target_user_id_fkey"
+            columns: ["target_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "platform_cooldowns_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      platform_rate_limit_rules: {
+        Row: {
+          action_key: string
+          cooldown_seconds: number | null
+          created_at: string
+          enabled: boolean
+          enforcement_mode: string
+          id: string
+          max_count: number
+          message_key: string | null
+          scope: string
+          trust_tier: string
+          updated_at: string
+          window_seconds: number
+        }
+        Insert: {
+          action_key: string
+          cooldown_seconds?: number | null
+          created_at?: string
+          enabled?: boolean
+          enforcement_mode?: string
+          id?: string
+          max_count: number
+          message_key?: string | null
+          scope?: string
+          trust_tier?: string
+          updated_at?: string
+          window_seconds: number
+        }
+        Update: {
+          action_key?: string
+          cooldown_seconds?: number | null
+          created_at?: string
+          enabled?: boolean
+          enforcement_mode?: string
+          id?: string
+          max_count?: number
+          message_key?: string | null
+          scope?: string
+          trust_tier?: string
+          updated_at?: string
+          window_seconds?: number
+        }
+        Relationships: []
+      }
       post_collab_invites: {
         Row: {
           collab_project_id: string | null
@@ -4025,6 +4221,11 @@ export type Database = {
           media_processing_status: string | null
           media_url: string | null
           mood_preset: string | null
+          post_sound_duration_ms: number | null
+          post_sound_id: string | null
+          post_sound_metadata: Json | null
+          post_sound_source: string | null
+          post_sound_start_ms: number
           privacy_mode: string
           ranking_score: number
           reaction_angry_count: number
@@ -4090,6 +4291,11 @@ export type Database = {
           media_processing_status?: string | null
           media_url?: string | null
           mood_preset?: string | null
+          post_sound_duration_ms?: number | null
+          post_sound_id?: string | null
+          post_sound_metadata?: Json | null
+          post_sound_source?: string | null
+          post_sound_start_ms?: number
           privacy_mode?: string
           ranking_score?: number
           reaction_angry_count?: number
@@ -4155,6 +4361,11 @@ export type Database = {
           media_processing_status?: string | null
           media_url?: string | null
           mood_preset?: string | null
+          post_sound_duration_ms?: number | null
+          post_sound_id?: string | null
+          post_sound_metadata?: Json | null
+          post_sound_source?: string | null
+          post_sound_start_ms?: number
           privacy_mode?: string
           ranking_score?: number
           reaction_angry_count?: number
@@ -4313,45 +4524,60 @@ export type Database = {
       profile_board_shoutouts: {
         Row: {
           archived_at: string | null
-          author_id: string
+          author_id: string | null
           body: string
+          campaign_key: string | null
           created_at: string
           deleted_at: string | null
+          entry_type: string
           hidden_at: string | null
           id: string
           pinned_at: string | null
           profile_owner_id: string
           reported_at: string | null
+          source: string | null
           status: string
+          template_id: string | null
           updated_at: string
+          week_start_date: string | null
         }
         Insert: {
           archived_at?: string | null
-          author_id: string
+          author_id?: string | null
           body: string
+          campaign_key?: string | null
           created_at?: string
           deleted_at?: string | null
+          entry_type?: string
           hidden_at?: string | null
           id?: string
           pinned_at?: string | null
           profile_owner_id: string
           reported_at?: string | null
+          source?: string | null
           status?: string
+          template_id?: string | null
           updated_at?: string
+          week_start_date?: string | null
         }
         Update: {
           archived_at?: string | null
-          author_id?: string
+          author_id?: string | null
           body?: string
+          campaign_key?: string | null
           created_at?: string
           deleted_at?: string | null
+          entry_type?: string
           hidden_at?: string | null
           id?: string
           pinned_at?: string | null
           profile_owner_id?: string
           reported_at?: string | null
+          source?: string | null
           status?: string
+          template_id?: string | null
           updated_at?: string
+          week_start_date?: string | null
         }
         Relationships: [
           {
@@ -4366,6 +4592,13 @@ export type Database = {
             columns: ["profile_owner_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profile_board_shoutouts_template_fk"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "pulse_board_weekly_templates"
             referencedColumns: ["id"]
           },
         ]
@@ -4588,6 +4821,8 @@ export type Database = {
       }
       profiles: {
         Row: {
+          app_theme_key: string | null
+          profile_theme_key: string | null
           audience_role: string | null
           avatar_url: string | null
           banner_url: string | null
@@ -4638,9 +4873,12 @@ export type Database = {
           total_shares: number
           updated_at: string
           username: string | null
+          weekly_pulseverse_board_enabled: boolean
           years_experience: number
         }
         Insert: {
+          app_theme_key?: string | null
+          profile_theme_key?: string | null
           audience_role?: string | null
           avatar_url?: string | null
           banner_url?: string | null
@@ -4691,9 +4929,12 @@ export type Database = {
           total_shares?: number
           updated_at?: string
           username?: string | null
+          weekly_pulseverse_board_enabled?: boolean
           years_experience?: number
         }
         Update: {
+          app_theme_key?: string | null
+          profile_theme_key?: string | null
           audience_role?: string | null
           avatar_url?: string | null
           banner_url?: string | null
@@ -4744,6 +4985,7 @@ export type Database = {
           total_shares?: number
           updated_at?: string
           username?: string | null
+          weekly_pulseverse_board_enabled?: boolean
           years_experience?: number
         }
         Relationships: [
@@ -4801,6 +5043,97 @@ export type Database = {
           slug?: string
           sort_order?: number
           subtitle?: string | null
+        }
+        Relationships: []
+      }
+      pulse_board_weekly_deliveries: {
+        Row: {
+          board_entry_id: string
+          campaign_key: string
+          created_at: string
+          id: string
+          recipient_user_id: string
+          template_id: string
+          week_start_date: string
+        }
+        Insert: {
+          board_entry_id: string
+          campaign_key?: string
+          created_at?: string
+          id?: string
+          recipient_user_id: string
+          template_id: string
+          week_start_date: string
+        }
+        Update: {
+          board_entry_id?: string
+          campaign_key?: string
+          created_at?: string
+          id?: string
+          recipient_user_id?: string
+          template_id?: string
+          week_start_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pulse_board_weekly_deliveries_board_entry_id_fkey"
+            columns: ["board_entry_id"]
+            isOneToOne: false
+            referencedRelation: "profile_board_shoutouts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pulse_board_weekly_deliveries_recipient_user_id_fkey"
+            columns: ["recipient_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pulse_board_weekly_deliveries_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "pulse_board_weekly_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pulse_board_weekly_templates: {
+        Row: {
+          active: boolean
+          audience_segment: string
+          created_at: string
+          ends_at: string | null
+          id: string
+          message_body: string
+          starts_at: string | null
+          template_key: string
+          updated_at: string
+          weight: number
+        }
+        Insert: {
+          active?: boolean
+          audience_segment?: string
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          message_body: string
+          starts_at?: string | null
+          template_key: string
+          updated_at?: string
+          weight?: number
+        }
+        Update: {
+          active?: boolean
+          audience_segment?: string
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          message_body?: string
+          starts_at?: string | null
+          template_key?: string
+          updated_at?: string
+          weight?: number
         }
         Relationships: []
       }
@@ -5272,6 +5605,8 @@ export type Database = {
           collection_id: string | null
           created_at: string
           description: string
+          diamond_price: number | null
+          diamond_unlock_enabled: boolean
           expires_at: string | null
           gift_contexts: string[] | null
           id: string
@@ -5314,6 +5649,8 @@ export type Database = {
           collection_id?: string | null
           created_at?: string
           description?: string
+          diamond_price?: number | null
+          diamond_unlock_enabled?: boolean
           expires_at?: string | null
           gift_contexts?: string[] | null
           id?: string
@@ -5356,6 +5693,8 @@ export type Database = {
           collection_id?: string | null
           created_at?: string
           description?: string
+          diamond_price?: number | null
+          diamond_unlock_enabled?: boolean
           expires_at?: string | null
           gift_contexts?: string[] | null
           id?: string
@@ -6485,6 +6824,50 @@ export type Database = {
         }
         Relationships: []
       }
+      user_trust_profiles: {
+        Row: {
+          created_at: string
+          is_restricted: boolean
+          last_recalculated_at: string | null
+          restricted_until: string | null
+          restriction_reason: string | null
+          risk_score: number
+          trust_tier: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          is_restricted?: boolean
+          last_recalculated_at?: string | null
+          restricted_until?: string | null
+          restriction_reason?: string | null
+          risk_score?: number
+          trust_tier?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          is_restricted?: boolean
+          last_recalculated_at?: string | null
+          restricted_until?: string | null
+          restriction_reason?: string | null
+          risk_score?: number
+          trust_tier?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_trust_profiles_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       voice_rooms: {
         Row: {
           community_id: string | null
@@ -7006,6 +7389,11 @@ export type Database = {
           media_processing_status: string | null
           media_url: string | null
           mood_preset: string | null
+          post_sound_duration_ms: number | null
+          post_sound_id: string | null
+          post_sound_metadata: Json | null
+          post_sound_source: string | null
+          post_sound_start_ms: number | null
           privacy_mode: string | null
           ranking_score: number | null
           reaction_angry_count: number | null
@@ -7070,6 +7458,11 @@ export type Database = {
           media_processing_status?: string | null
           media_url?: string | null
           mood_preset?: string | null
+          post_sound_duration_ms?: number | null
+          post_sound_id?: string | null
+          post_sound_metadata?: Json | null
+          post_sound_source?: string | null
+          post_sound_start_ms?: number | null
           privacy_mode?: string | null
           ranking_score?: number | null
           reaction_angry_count?: number | null
@@ -7134,6 +7527,11 @@ export type Database = {
           media_processing_status?: string | null
           media_url?: string | null
           mood_preset?: string | null
+          post_sound_duration_ms?: number | null
+          post_sound_id?: string | null
+          post_sound_metadata?: Json | null
+          post_sound_source?: string | null
+          post_sound_start_ms?: number | null
           privacy_mode?: string | null
           ranking_score?: number | null
           reaction_angry_count?: number | null
@@ -7317,6 +7715,41 @@ export type Database = {
         }
         Returns: undefined
       }
+      _platform_rate_limit_event_count: {
+        Args: {
+          p_action_key: string
+          p_scope: string
+          p_target_circle_id: string
+          p_target_content_id: string
+          p_target_user_id: string
+          p_user_id: string
+          p_window_seconds: number
+        }
+        Returns: number
+      }
+      _platform_rate_limit_try_assert: {
+        Args: {
+          p_action_key: string
+          p_metadata?: Json
+          p_target_circle_id?: string
+          p_target_content_id?: string
+          p_target_user_id?: string
+          p_user_id: string
+        }
+        Returns: undefined
+      }
+      _platform_rate_limit_try_observed: {
+        Args: {
+          p_action_key: string
+          p_metadata?: Json
+          p_observed_count: number
+          p_target_circle_id?: string
+          p_target_content_id?: string
+          p_target_user_id?: string
+          p_user_id: string
+        }
+        Returns: undefined
+      }
       _record_clip_gift_attribution: {
         Args: {
           p_clip_publisher_id: string
@@ -7414,6 +7847,29 @@ export type Database = {
         Args: { p_profile_owner_id: string }
         Returns: number
       }
+      assert_platform_observed_limit: {
+        Args: {
+          p_action_key: string
+          p_metadata?: Json
+          p_observed_count: number
+          p_target_circle_id?: string
+          p_target_content_id?: string
+          p_target_user_id?: string
+          p_user_id: string
+        }
+        Returns: undefined
+      }
+      assert_platform_rate_limit: {
+        Args: {
+          p_action_key: string
+          p_metadata?: Json
+          p_target_circle_id?: string
+          p_target_content_id?: string
+          p_target_user_id?: string
+          p_user_id: string
+        }
+        Returns: undefined
+      }
       border_catalog_leaderboard_rank_defaults: {
         Args: { p_rank: number }
         Returns: {
@@ -7445,6 +7901,17 @@ export type Database = {
       }
       cast_stream_poll_vote: {
         Args: { p_option_id: string; p_poll_id: string }
+        Returns: Json
+      }
+      check_platform_rate_limit: {
+        Args: {
+          p_action_key: string
+          p_metadata?: Json
+          p_target_circle_id?: string
+          p_target_content_id?: string
+          p_target_user_id?: string
+          p_user_id: string
+        }
         Returns: Json
       }
       check_username_available: {
@@ -7540,6 +8007,15 @@ export type Database = {
         Returns: Database["public"]["Enums"]["staff_role"][]
       }
       delete_own_account: { Args: never; Returns: undefined }
+      deliver_pulse_board_weekly_to_user: {
+        Args: {
+          p_campaign_key?: string
+          p_dry_run?: boolean
+          p_recipient_user_id: string
+          p_week_start: string
+        }
+        Returns: Json
+      }
       economy_accept_pending_border_gift: {
         Args: { p_border_gift_id: string }
         Returns: Json
@@ -7618,6 +8094,10 @@ export type Database = {
         }
         Returns: string
       }
+      economy_unlock_border_with_diamonds: {
+        Args: { p_idempotency_key: string; p_shop_item_id: string }
+        Returns: Json
+      }
       effective_staff_roles: {
         Args: { p_user_id: string }
         Returns: Database["public"]["Enums"]["staff_role"][]
@@ -7626,6 +8106,10 @@ export type Database = {
       end_stale_live_streams: {
         Args: { p_stale_after?: string }
         Returns: number
+      }
+      ensure_user_trust_profile: {
+        Args: { p_user_id: string }
+        Returns: undefined
       }
       extract_handles: { Args: { body: string }; Returns: string[] }
       feed_interest_match_topics: {
@@ -7839,6 +8323,10 @@ export type Database = {
           source: string
         }[]
       }
+      get_sound_usage_count: {
+        Args: { p_source_post_id: string }
+        Returns: number
+      }
       get_top_current_pulse: {
         Args: { p_circle_id?: string; p_limit?: number }
         Returns: {
@@ -7925,11 +8413,19 @@ export type Database = {
         Args: { p_community_id: string; p_user_id?: string }
         Returns: boolean
       }
+      is_eligible_for_pulse_board_weekly: {
+        Args: { p_user_id: string }
+        Returns: boolean
+      }
       is_member_of_community: {
         Args: { p_community_id: string; p_user_id: string }
         Returns: boolean
       }
       is_sponsored_placement_delivery_enabled: { Args: never; Returns: boolean }
+      is_user_banned_for_pulse_board: {
+        Args: { p_user_id: string }
+        Returns: boolean
+      }
       is_valid_username: { Args: { s: string }; Returns: boolean }
       live_fanout_go_live_notifications: {
         Args: { p_stream_id: string }
@@ -7963,6 +8459,17 @@ export type Database = {
         Args: { p_stream_id: string }
         Returns: number
       }
+      log_platform_action_success: {
+        Args: {
+          p_action_key: string
+          p_metadata?: Json
+          p_target_circle_id?: string
+          p_target_content_id?: string
+          p_target_user_id?: string
+          p_user_id: string
+        }
+        Returns: undefined
+      }
       log_trigger_error: {
         Args: {
           p_context?: Json
@@ -7979,6 +8486,7 @@ export type Database = {
         Returns: undefined
       }
       normalize_hashtag: { Args: { p_tag: string }; Returns: string }
+      normalize_platform_text: { Args: { p_text: string }; Returns: string }
       notification_message_preview: {
         Args: { p_fallback: string; p_max_len?: number; p_raw: string }
         Returns: string
@@ -7992,22 +8500,32 @@ export type Database = {
         }
         Returns: undefined
       }
+      pick_pulse_board_weekly_template: {
+        Args: { p_segment: string; p_user_id: string; p_week_start: string }
+        Returns: string
+      }
       pin_profile_update: { Args: { p_update_id: string }; Returns: undefined }
+      platform_rate_limits_enabled: { Args: never; Returns: boolean }
       post_profile_board_shoutout: {
         Args: { p_body: string; p_profile_owner_id: string }
         Returns: {
           archived_at: string | null
-          author_id: string
+          author_id: string | null
           body: string
+          campaign_key: string | null
           created_at: string
           deleted_at: string | null
+          entry_type: string
           hidden_at: string | null
           id: string
           pinned_at: string | null
           profile_owner_id: string
           reported_at: string | null
+          source: string | null
           status: string
+          template_id: string | null
           updated_at: string
+          week_start_date: string | null
         }
         SetofOptions: {
           from: "*"
@@ -8019,6 +8537,14 @@ export type Database = {
       process_circle_post_notification_fanout: {
         Args: { p_job_limit?: number }
         Returns: number
+      }
+      prune_platform_action_events: {
+        Args: { p_keep_days?: number }
+        Returns: number
+      }
+      pulse_board_week_start_monday: {
+        Args: { p_ref?: string }
+        Returns: string
       }
       pulse_current_month: { Args: never; Returns: string }
       pulse_month_floor: { Args: { ts: string }; Returns: string }
@@ -8034,6 +8560,20 @@ export type Database = {
         }
         Returns: undefined
       }
+      record_platform_action_event: {
+        Args: {
+          p_action_key: string
+          p_allowed: boolean
+          p_blocked_reason?: string
+          p_metadata?: Json
+          p_rule_id?: string
+          p_target_circle_id?: string
+          p_target_content_id?: string
+          p_target_user_id?: string
+          p_user_id: string
+        }
+        Returns: string
+      }
       recount_community_posts: {
         Args: { target_id: string }
         Returns: undefined
@@ -8046,6 +8586,20 @@ export type Database = {
         Args: { p_user_id: string }
         Returns: undefined
       }
+      render_pulse_board_template: {
+        Args: {
+          p_community_name?: string
+          p_display_name: string
+          p_first_name: string
+          p_template_body: string
+        }
+        Returns: string
+      }
+      resolve_pulse_board_weekly_segment: {
+        Args: { p_user_id: string }
+        Returns: string
+      }
+      resolve_user_trust_tier: { Args: { p_user_id: string }; Returns: string }
       review_live_clip_marker: {
         Args: { p_decision: string; p_marker_id: string }
         Returns: Json
@@ -8109,6 +8663,16 @@ export type Database = {
       reward_delivery_set_status: {
         Args: { p_id: string; p_next: string }
         Returns: boolean
+      }
+      run_pulse_board_weekly_deliveries: {
+        Args: {
+          p_after_user_id?: string
+          p_batch_size?: number
+          p_campaign_key?: string
+          p_dry_run?: boolean
+          p_week_start?: string
+        }
+        Returns: Json
       }
       search_hashtags: {
         Args: { p_limit?: number; p_prefix: string }
@@ -8376,6 +8940,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       staff_role: [
@@ -8391,4 +8958,3 @@ export const Constants = {
     },
   },
 } as const
-

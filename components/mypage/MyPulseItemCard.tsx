@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, memo } from 'react';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Post, ProfileUpdate } from '@/types';
@@ -65,7 +65,7 @@ type Props = {
  * logic lives in `utils/myPulseDisplayType.ts` so the composer, cards, and
  * timeline all agree on the same four-type vocabulary.
  */
-export function MyPulseItemCard({
+export const MyPulseItemCard = memo(function MyPulseItemCard({
   update: u,
   onDelete,
   onTogglePin,
@@ -299,4 +299,4 @@ export function MyPulseItemCard({
         />
       );
   }
-}
+});

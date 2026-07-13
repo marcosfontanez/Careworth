@@ -2,30 +2,69 @@ import React from 'react';
 import { ScrollView, TouchableOpacity, Text, StyleSheet, Platform, View } from 'react-native';
 import { colors, borderRadius, layout, spacing, typography } from '@/theme';
 import * as Haptics from 'expo-haptics';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { getPillStyle, getPillTextStyle, usesSemanticThemeRecipes } from '@/theme/appThemeSemantics';
+import { AppThemedPill } from '@/components/theme/AppThemedPill';
+import { isLightAppThemeKey, isPremiumPackThemeKey } from '@/theme/appThemes';
 
 interface Props {
   options: string[];
   selected: string;
   onSelect: (val: string) => void;
+  /** When true, chips use app theme pill recipes on light palettes. */
+  themed?: boolean;
 }
 
-export function FilterChips({ options, selected, onSelect }: Props) {
+export function FilterChips({ options, selected, onSelect, themed = false }: Props) {
+  const { currentTheme: theme } = useAppTheme();
+  const recipeThemed = themed && usesSemanticThemeRecipes(theme.key);
+  const lightThemed = recipeThemed && isLightAppThemeKey(theme.key);
+  const premiumPackThemed = recipeThemed && isPremiumPackThemeKey(theme.key);
+
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
       {options.map((opt) => {
         const isActive = selected === opt;
+        if (premiumPackThemed) {
+          return (
+            <AppThemedPill
+              key={opt}
+              theme={theme}
+              label={opt}
+              selected={isActive}
+              onPress={() => {
+                Haptics.selectionAsync();
+                onSelect(opt);
+              }}
+            />
+          );
+        }
+        const pillStyle = lightThemed ? getPillStyle(theme, isActive ? 'selected' : 'default') : null;
+        const pillText = lightThemed ? getPillTextStyle(theme, isActive ? 'selected' : 'default') : null;
         return (
           <TouchableOpacity
             key={opt}
-            style={[styles.chip, isActive && styles.active]}
+            style={[
+              styles.chip,
+              lightThemed ? pillStyle : null,
+              !lightThemed && isActive && styles.active,
+            ]}
             onPress={() => {
               Haptics.selectionAsync();
               onSelect(opt);
             }}
             activeOpacity={0.75}
           >
-            {isActive ? <View pointerEvents="none" style={styles.activeSheen} /> : null}
-            <Text style={[styles.label, isActive && styles.activeLabel]}>{opt}</Text>
+            {isActive && !lightThemed ? <View pointerEvents="none" style={styles.activeSheen} /> : null}
+            <Text
+              style={[
+                styles.label,
+                lightThemed ? pillText : null,
+                !lightThemed && isActive && styles.activeLabel,
+              ]}
+            >
+              {opt}
+            </Text>
           </TouchableOpacity>
         );
       })}

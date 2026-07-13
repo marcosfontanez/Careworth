@@ -57,7 +57,27 @@ Never call grant RPCs with a client-forged `validation_status`; only Edge create
 
 Recipient resolution for border gifts uses **`profiles.username`** (normalized, case-insensitive, optional leading `@` stripped). There is no separate `handle` column; align the app’s @handle UX with `username`.
 
-## 7. Structured errors (SQL exceptions)
+## 7. Diamond border unlocks
+
+Creators and users with **available** Diamonds may unlock eligible profile borders in Pulse Shop as a **second purchase path** alongside Apple/Google IAP.
+
+| | **IAP border** | **Diamond unlock** |
+|---|----------------|-------------------|
+| **Payment** | App Store / Play receipt | `diamonds_available` debit |
+| **Ledger** | `border_purchase_self` (audit) | `diamond_debit_border_unlock` + `border_diamond_unlock` |
+| **Inventory** | `acquisition_source = purchased` | `acquisition_source = diamond_unlock` |
+| **Restore purchases** | Yes (store receipts) | No — internal grant only |
+
+Rules:
+
+- Only **`diamonds_available`** may be spent; **`diamonds_pending`** is never debited.
+- Diamond unlocks do **not** use IAP, restore purchases, or Spark balances.
+- Diamond unlocks do **not** convert Diamonds to Sparks.
+- Per-item flags on `shop_items`: `diamond_unlock_enabled`, `diamond_price` (migration `305_diamond_border_unlock.sql`).
+- RPC: `economy_unlock_border_with_diamonds(p_shop_item_id, p_idempotency_key)` — idempotent; locks wallet row before debit.
+- Future cash-out / KYC remains separate; Diamond price is in-app creator value, not a cash quote.
+
+## 8. Structured errors (SQL exceptions)
 
 Callers should map message text from Postgres errors, including:
 

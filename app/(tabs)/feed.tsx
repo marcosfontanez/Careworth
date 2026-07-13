@@ -1,11 +1,12 @@
 import React, { useCallback, useRef, useState, useEffect, useMemo } from 'react';
 import {
-  View, FlatList, StyleSheet, Dimensions, Platform,
+  View, StyleSheet, Dimensions, Platform,
   Text, ViewToken, AppState,
   NativeSyntheticEvent, NativeScrollEvent, RefreshControl,
   InteractionManager,
   useWindowDimensions, type LayoutChangeEvent,
 } from 'react-native';
+import { FlatList } from 'react-native-gesture-handler';
 import { useRouter } from 'expo-router';
 import { useIsFocused, useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,7 +28,9 @@ import { useFeedEngagement } from '@/hooks/useFeedEngagement';
 import { useFeedCommentsSheet } from '@/hooks/useFeedCommentsSheet';
 import { useFeedLiveDiscovery } from '@/hooks/useFeedLiveDiscovery';
 import { useViewTracker } from '@/hooks/useViewTracker';
+import { useFeedChromeCollapsed } from '@/hooks/useFeedChromeCollapsed';
 import { useFeatureFlags } from '@/lib/featureFlags';
+import { useFeedActionRailStore } from '@/lib/feedActionRailStore';
 import { adsService } from '@/services/monetization';
 import { useAppStore } from '@/store/useAppStore';
 import { useAuth } from '@/contexts/AuthContext';
@@ -39,6 +42,8 @@ import { normalizeCommunitySlug } from '@/lib/communitySlug';
 import { liveStreamHref } from '@/lib/navigation/liveRoutes';
 import { openPulsePage } from '@/lib/navigation/pulsePageRoutes';
 import { getFeedVideoListWindow } from '@/lib/feedVideoListWindow';
+import { useScrollInteractionGate } from '@/hooks/useScrollInteractionGate';
+import { resetFeedScrollMotion, setFeedScrollMotion } from '@/lib/feed/feedScrollMotion';
 import type { Post } from '@/types';
 
 const VIDEO_BG = colors.media.videoCanvas;
@@ -79,7 +84,24 @@ export default function FeedScreen() {
   const toast = useToast();
   const feedTab = useAppStore((s) => s.feedTab);
   const setFeedTab = useAppStore((s) => s.setFeedTab);
+  const feedChromeCollapsed = useFeedChromeCollapsed();
+  const hydrateFeedRail = useFeedActionRailStore((s) => s.hydrate);
+  const resetFeedRailCompact = useFeedActionRailStore((s) => s.resetToCompact);
   const { activeLives } = useFeedLiveDiscovery(feedTab === 'forYou');
+
+  useEffect(() => {
+    void hydrateFeedRail();
+  }, [hydrateFeedRail]);
+
+  /** App open + sign-in/out — always start Feed in compact chrome. */
+  const prevAuthUserIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const uid = user?.id ?? null;
+    if (uid !== prevAuthUserIdRef.current) {
+      resetFeedRailCompact();
+      prevAuthUserIdRef.current = uid;
+    }
+  }, [user?.id, resetFeedRailCompact]);
 
   const { height: windowH } = useWindowDimensions();
   const [pageHeight, setPageHeight] = useState(() =>
@@ -173,6 +195,10 @@ export default function FeedScreen() {
   const { commentsPost, commentsOpen, openComments, closeComments } = useFeedCommentsSheet();
 
   const { onViewStart, onViewEnd } = useViewTracker(user?.id);
+  const publishFeedScrollMotion = useCallback((scrolling: boolean) => {
+    setFeedScrollMotion(scrolling);
+  }, []);
+  const { scrollHandlers: feedScrollHandlers } = useScrollInteractionGate(publishFeedScrollMotion);
   const flatListRef = useRef<FlatList>(null);
   /** Incremented when app returns to foreground so the active `expo-video` surface can remount (black GL layer recovery). */
   const [videoSurfaceEpoch, setVideoSurfaceEpoch] = useState(0);
@@ -180,6 +206,8 @@ export default function FeedScreen() {
   useEffect(() => {
     flatListRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, [feedTab]);
+
+  useEffect(() => () => resetFeedScrollMotion(), []);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
@@ -329,15 +357,17 @@ export default function FeedScreen() {
   const onMomentumScrollEnd = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
       syncActiveFromScrollOffset(e.nativeEvent.contentOffset.y);
+      feedScrollHandlers.onMomentumScrollEnd?.();
     },
-    [syncActiveFromScrollOffset],
+    [syncActiveFromScrollOffset, feedScrollHandlers],
   );
 
   const onScrollEndDrag = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
       syncActiveFromScrollOffset(e.nativeEvent.contentOffset.y);
+      feedScrollHandlers.onScrollEndDrag?.();
     },
-    [syncActiveFromScrollOffset],
+    [syncActiveFromScrollOffset, feedScrollHandlers],
   );
 
   const openCreatorVideoGrid = useCallback(
@@ -464,8 +494,9 @@ export default function FeedScreen() {
    * whole feed on every scroll snapshot.
    */
   const feedListExtraData = useMemo(
-    () => `${activePostId ?? ''}|${rowUiEpoch}|${isFocused ? 1 : 0}|${appIsActive ? 1 : 0}`,
-    [activePostId, rowUiEpoch, isFocused, appIsActive],
+    () =>
+      `${activePostId ?? ''}|${rowUiEpoch}|${isFocused ? 1 : 0}|${appIsActive ? 1 : 0}|${feedChromeCollapsed ? 1 : 0}`,
+    [activePostId, rowUiEpoch, isFocused, appIsActive, feedChromeCollapsed],
   );
 
   const getItemLayout = useCallback(
@@ -566,6 +597,8 @@ export default function FeedScreen() {
         updateCellsBatchingPeriod={50}
         windowSize={feedListWindow.windowSize}
         initialNumToRender={feedListWindow.initialNumToRender}
+        onScrollBeginDrag={feedScrollHandlers.onScrollBeginDrag}
+        onMomentumScrollBegin={feedScrollHandlers.onMomentumScrollBegin}
         {...(Platform.OS === 'web'
           ? { viewabilityConfigCallbackPairs: viewabilityConfigCallbackPairs.current }
           : {
@@ -581,16 +614,18 @@ export default function FeedScreen() {
         }
       />
 
-      <FeedTopChrome
-        insetTop={insets.top}
-        activeTab={feedTab}
-        onTabChange={setFeedTab}
-        onSearch={() => router.push('/search')}
-        showLiveNowIndicator={activeLives.length > 0}
-        onLiveNowPress={activeLives.length > 0 ? handleLiveNowPress : undefined}
-      />
+      {!feedChromeCollapsed ? (
+        <FeedTopChrome
+          insetTop={insets.top}
+          activeTab={feedTab}
+          onTabChange={setFeedTab}
+          onSearch={() => router.push('/search')}
+          showLiveNowIndicator={activeLives.length > 0}
+          onLiveNowPress={activeLives.length > 0 ? handleLiveNowPress : undefined}
+        />
+      ) : null}
 
-      {showFeedLiveTray ? (
+      {showFeedLiveTray && !feedChromeCollapsed ? (
         <FeedHappeningNowTray
           streams={activeLives}
           onOpenStream={openLiveStream}

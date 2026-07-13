@@ -23,3 +23,8 @@ export type { BorderInfoSheetProps } from './BorderInfoSheet';
 
 export { MonthlyHeroRail } from './MonthlyHeroRail';
 export type { MonthlyHeroEntry, MonthlyHeroRailProps } from './MonthlyHeroRail';
+
+export { SharkWeekAnimatedBorder } from './SharkWeekAnimatedBorder';
+export type { SharkWeekAnimatedBorderProps } from './SharkWeekAnimatedBorder';
+
+export { SharkWeekAnimatedBorderPreview } from './SharkWeekAnimatedBorderPreview';

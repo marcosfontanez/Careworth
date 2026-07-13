@@ -40,7 +40,7 @@ type ShopItemRow = {
 };
 
 type RequestBody = {
-  action: "fulfill_spark_pack" | "fulfill_border_self" | "fulfill_border_gift" | "send_creator_gift";
+  action: "fulfill_spark_pack" | "fulfill_border_self" | "fulfill_border_gift" | "fulfill_theme_pack" | "send_creator_gift";
   shop_item_id: string;
   platform?: "ios" | "android";
   receipt?: {
@@ -258,7 +258,8 @@ Deno.serve(async (req: Request) => {
   if (
     action === "fulfill_spark_pack" ||
     action === "fulfill_border_self" ||
-    action === "fulfill_border_gift"
+    action === "fulfill_border_gift" ||
+    action === "fulfill_theme_pack"
   ) {
     const platform = body.platform;
     if (platform !== "ios" && platform !== "android") {
@@ -273,6 +274,9 @@ Deno.serve(async (req: Request) => {
       item.type !== "border"
     ) {
       return jsonResponse(req, err("ITEM_TYPE_MISMATCH", "shop_item must be a border."), 400);
+    }
+    if (action === "fulfill_theme_pack" && item.type !== "bundle") {
+      return jsonResponse(req, err("ITEM_TYPE_MISMATCH", "shop_item must be a theme pack bundle."), 400);
     }
     if (action === "fulfill_border_gift") {
       const h = body.border_gift?.recipient_handle?.trim();
@@ -426,6 +430,25 @@ Deno.serve(async (req: Request) => {
         receiptPayload,
         fulfillRpc: (receiptId) =>
           userSb.rpc("economy_grant_border_from_valid_receipt", {
+            p_purchase_receipt_id: receiptId,
+            p_shop_item_id: item.id,
+          }),
+      });
+      return jsonResponse(req, result as never);
+    }
+
+    if (action === "fulfill_theme_pack") {
+      const result = await ensurePurchaseReceiptAndFulfill({
+        admin,
+        userSb,
+        userId: user.id,
+        platform,
+        externalTransactionId: externalId,
+        storeProductId,
+        shopItemId: item.id,
+        receiptPayload,
+        fulfillRpc: (receiptId) =>
+          userSb.rpc("economy_grant_theme_pack_from_valid_receipt", {
             p_purchase_receipt_id: receiptId,
             p_shop_item_id: item.id,
           }),

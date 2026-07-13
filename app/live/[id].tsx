@@ -8,6 +8,7 @@ import {
   Alert,
   Share,
   BackHandler,
+  ActivityIndicator,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter, Redirect } from 'expo-router';
@@ -23,7 +24,6 @@ import { useAppStore } from '@/store/useAppStore';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { pulseImageFeedHeroProps } from '@/lib/pulseImage';
 import { GiftLeaderboard } from '@/components/live/GiftLeaderboard';
-import { HostPollCreator } from '@/components/live/HostPollCreator';
 import { creatorLiveGiftToStreamMessage, giftCatalogById } from '@/lib/gifts';
 import { HostLiveStudio } from '@/components/live/studio/HostLiveStudio';
 import { LiveStage } from '@/components/live/studio/LiveStage';
@@ -58,6 +58,7 @@ import { isSeedStream } from '@/lib/liveSeedStreams';
 import { isDemoLiveStreamId } from '@/lib/liveDemoStreams';
 import { isExpoGo } from '@/lib/expoRuntime';
 import { isLiveKitVideoReady } from '@/lib/liveKitConfig';
+import { deriveLiveKitRoomName } from '@/lib/live/liveKitRoomName';
 import { DemoLiveViewer } from '@/components/live/demo';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { STREAM_CHAT_MAX_LENGTH } from '@/constants';
@@ -195,7 +196,8 @@ function StreamViewerScreenContent() {
   const [liveChatBlocked, setLiveChatBlocked] = useState(false);
 
   const allowViewerLiveKit =
-    !isHost && broadcastLive && !streamStaleForViewers && Boolean(stream?.livekitRoomName?.trim());
+    !isHost && broadcastLive && !streamStaleForViewers && Boolean(streamId);
+  const resolvedLiveKitRoomName = deriveLiveKitRoomName(streamId, stream?.livekitRoomName);
   const allowHostLiveKit = isHost && stream?.status === 'live';
   const liveKitSessionEnabled =
     liveKitEnabled &&
@@ -225,13 +227,20 @@ function StreamViewerScreenContent() {
     broadcastStartedAt: stream?.broadcastStartedAt ?? null,
     endedAt: stream?.endedAt ?? null,
     hostLastSeenAt: stream?.hostLastSeenAt ?? null,
-    livekitRoomName: stream?.livekitRoomName ?? null,
+    livekitRoomName: resolvedLiveKitRoomName || stream?.livekitRoomName || null,
     onJoined: () => analytics.track('live_stream_joined', { stream_id: streamId }),
     onRefreshFailed: () => {
       setLkReconnecting(true);
       showToast('Live video reconnecting\u2026', 'info');
     },
   });
+
+  const liveKitVideoReady =
+    liveKitEnabled &&
+    !!lkToken &&
+    !!lkServerUrl &&
+    stream?.status === 'live' &&
+    !lkRoomError;
 
   useEffect(() => {
     if (!lkError) setLkRoomError(null);
@@ -252,6 +261,45 @@ function StreamViewerScreenContent() {
       return undefined;
     }, [isHost, liveKitSessionEnabled, remintLiveKit, lkToken, lkError, lkExpiresAt]),
   );
+
+  /** When broadcast goes live, viewers should mint immediately (Android often joins after host). */
+  useEffect(() => {
+    if (isHost || !broadcastLive || !streamId || endingStream) return;
+    remintLiveKit();
+    void queryClient.invalidateQueries({ queryKey: ['stream', streamId] });
+  }, [isHost, broadcastLive, streamId, endingStream, remintLiveKit, queryClient]);
+
+  const [viewerConnectTimedOut, setViewerConnectTimedOut] = useState(false);
+  const viewerConnectSinceRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (isHost || !liveKitSessionEnabled) {
+      viewerConnectSinceRef.current = null;
+      setViewerConnectTimedOut(false);
+      return;
+    }
+    if (!viewerConnectSinceRef.current) {
+      viewerConnectSinceRef.current = Date.now();
+    }
+    const timer = setTimeout(() => setViewerConnectTimedOut(true), 28_000);
+    return () => clearTimeout(timer);
+  }, [isHost, liveKitSessionEnabled, streamId, lkSessionKey]);
+
+  useEffect(() => {
+    if (liveKitVideoReady) {
+      setViewerConnectTimedOut(false);
+      viewerConnectSinceRef.current = null;
+    }
+  }, [liveKitVideoReady]);
+
+  useEffect(() => {
+    if (isHost || !liveKitSessionEnabled || liveKitVideoReady) return;
+    const retry = setInterval(() => {
+      remintLiveKit();
+      void queryClient.invalidateQueries({ queryKey: ['stream', streamId] });
+    }, 10_000);
+    return () => clearInterval(retry);
+  }, [isHost, liveKitSessionEnabled, liveKitVideoReady, remintLiveKit, queryClient, streamId]);
 
   /* ---------------- Followed set (hydrated from store) ------------------- */
   const followedCreatorIds = useAppStore((s) => s.followedCreatorIds);
@@ -1783,12 +1831,19 @@ function StreamViewerScreenContent() {
 
   const posterUri = (stream.thumbnailUrl ?? '').trim() || (stream.host.avatarUrl ?? '').trim();
   const giftsEnabled = liveStreamGiftsEnabled(stream.tags);
-  const showLiveKitLayer =
+  const showLiveKitLayer = liveKitVideoReady;
+  const streamVideoError =
+    liveKitEnabled && liveKitSessionEnabled && !showLiveKitLayer
+      ? lkRoomError ?? lkError
+      : null;
+  const streamVideoConnecting =
     liveKitEnabled &&
-    !!lkToken &&
-    !!lkServerUrl &&
-    stream.status === 'live' &&
-    !lkRoomError;
+    liveKitSessionEnabled &&
+    !showLiveKitLayer &&
+    !streamVideoError &&
+    (!lkToken || !lkServerUrl || (isHost && preparingBroadcast));
+  const streamVideoWaitingHost =
+    !isHost && liveKitEnabled && streamIsLive && !broadcastLive && !streamVideoError;
 
   if (stream.status === 'ended') {
     return (
@@ -1938,6 +1993,42 @@ function StreamViewerScreenContent() {
               }}
             />
           </Suspense>
+        ) : streamVideoConnecting || streamVideoWaitingHost ? (
+          <View style={[styles.streamBg, styles.streamConnectUnderlay]}>
+            <ActivityIndicator size="large" color={colors.primary.teal} />
+            <Text style={styles.streamConnectTitle}>
+              {streamVideoWaitingHost ? 'Host is connecting…' : 'Live stream is still connecting.'}
+            </Text>
+            <Text style={styles.streamConnectMeta}>
+              {streamVideoWaitingHost
+                ? 'Video will appear once the host starts broadcasting.'
+                : isHost
+                  ? 'Setting up your camera and microphone…'
+                  : viewerConnectTimedOut
+                    ? 'Still having trouble connecting. Check your network, then tap Try again.'
+                    : 'Hang tight — video should appear in a few seconds.'}
+            </Text>
+            {!isHost && viewerConnectTimedOut ? (
+              <TouchableOpacity
+                style={styles.streamRetryBtn}
+                onPress={() => {
+                  setViewerConnectTimedOut(false);
+                  viewerConnectSinceRef.current = Date.now();
+                  setLkRoomError(null);
+                  remintLiveKit();
+                  void queryClient.invalidateQueries({ queryKey: ['stream', streamId] });
+                }}
+              >
+                <Text style={styles.streamRetryBtnTxt}>Try again</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : streamVideoError ? (
+          <View style={[styles.streamBg, styles.streamErrorUnderlay]}>
+            <Ionicons name="videocam-off-outline" size={36} color={colors.neutral.white} />
+            <Text style={styles.streamConnectTitle}>Couldn&apos;t connect to live video</Text>
+            <Text style={styles.streamConnectMeta}>{streamVideoError}</Text>
+          </View>
         ) : posterUri ? (
           <Image
             source={{ uri: posterUri }}
@@ -2100,6 +2191,9 @@ function StreamViewerScreenContent() {
             onPollVote={handlePollVote}
             onCreatePoll={() => setHostPollVisible(true)}
             onEndPoll={handleEndPoll}
+            hostPollVisible={hostPollVisible}
+            onHostPollClose={() => setHostPollVisible(false)}
+            onHostPollSubmit={handleCreatePoll}
             onClearChat={handleClearChat}
             chatBlocked={liveChatBlocked}
             chatSending={chatSending}
@@ -2147,11 +2241,10 @@ function StreamViewerScreenContent() {
             pollVoting={pollVoting}
             pollUnavailable={!activePoll?.isActive}
             audioUnavailable={Boolean(lkError && broadcastLive)}
-            streamConnecting={preparingBroadcast || (!broadcastLive && streamIsLive)}
-            streamVideoError={
-              lkRoomError ??
-              (broadcastLive && !showLiveKitLayer && lkError ? lkError : null)
-            }
+            streamConnecting={Boolean(
+              streamVideoConnecting || streamVideoWaitingHost || (isHost && preparingBroadcast),
+            )}
+            streamVideoError={streamVideoError}
             showToast={showToast}
             welcomeMessage={DEFAULT_CHAT[0]?.content}
             viewerClipsAllowed={Boolean(stream.viewerClipsAllowed)}
@@ -2166,12 +2259,6 @@ function StreamViewerScreenContent() {
         visible={showLeaderboard}
         leaderboard={leaderboard}
         onClose={() => setShowLeaderboard(false)}
-      />
-
-      <HostPollCreator
-        visible={hostPollVisible}
-        onClose={() => setHostPollVisible(false)}
-        onSubmit={handleCreatePoll}
       />
 
       <ReportModal
@@ -2199,6 +2286,45 @@ function StreamViewerScreenContent() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000' },
   streamBg: { ...StyleSheet.absoluteFillObject },
+  streamConnectUnderlay: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingHorizontal: 28,
+    backgroundColor: '#020617',
+  },
+  streamErrorUnderlay: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    paddingHorizontal: 28,
+    backgroundColor: '#0f172a',
+  },
+  streamConnectTitle: {
+    ...typography.h3,
+    fontSize: 16,
+    color: colors.neutral.white,
+    textAlign: 'center',
+  },
+  streamConnectMeta: {
+    ...typography.bodySmall,
+    color: colors.dark.textMuted,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  streamRetryBtn: {
+    marginTop: 8,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: borderRadius.full,
+    backgroundColor: colors.primary.teal,
+  },
+  streamRetryBtnTxt: {
+    ...typography.button,
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.dark.bg,
+  },
   streamMediaUnderlay: { ...StyleSheet.absoluteFillObject },
   connectBanner: {
     position: 'absolute',

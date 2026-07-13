@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal, TextInput,
+  InteractionManager,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,6 +10,8 @@ import { colors } from '@/theme';
 import { AccentComposerFrame } from '@/components/ui/AccentComposerFrame';
 import { PulseAvatarRingCaption } from '@/components/profile/PulseAvatarRingCaption';
 import { GoldFireworksBurst } from '@/components/profile/GoldFireworksBurst';
+import { JuneLeaderboardBorderFx } from '@/components/profile/JuneLeaderboardBorderFx';
+import { JulyLeaderboardBorderFx } from '@/components/profile/JulyLeaderboardBorderFx';
 import {
   useProfileCustomization,
   DICEBEAR_STYLES, DICEBEAR_BG_COLORS, buildDiceBearUrl,
@@ -18,7 +21,17 @@ import {
   resolvePulseRingRaster,
   isEmeraldRenewalMay2026PulseFrameSlug,
   isClassOf2026FrameSlug,
+  isSummerSolstice2026PulseCollectionActive,
+  leaderboardCollectionForFrame,
+  PULSE_RETRO_80S_NEON_FRAME_SLUG,
+  PULSE_HEALTHCARE_HORROR_STORIES_FRAME_SLUG,
 } from '@/lib/pulseRingRasterAssets';
+import { Retro80sBorderFx } from '@/components/theme/retro80s/Retro80sBorderFx';
+import { HealthcareHorrorStoriesBorderFx } from '@/components/theme/healthcareHorrorStories/HealthcareHorrorStoriesBorderFx';
+import {
+  RASTER_HEALTHCARE_HORROR_INNER_OPENING_FRAC,
+  RASTER_RETRO_80S_NEON_INNER_OPENING_FRAC,
+} from '@/lib/customization/packAssetCatalog';
 import { pulseImageListThumbProps } from '@/lib/pulseImage';
 import { coerceCssColor } from '@/lib/coerceCssColor';
 import type { AvatarType, PulseAvatarFrame } from '@/types';
@@ -28,6 +41,21 @@ import {
   PremiumBorderOverlay,
   usePremiumOverlayActive,
 } from '@/components/profile/PremiumAnimatedProfileBorder';
+import { resolveBorderMotion } from '@/lib/borders/resolveBorderMotion';
+import {
+  isSharkWeekFrameSlug,
+  sharkWeekAvatarPlacement,
+  sharkWeekIntensityFromMotion,
+  sharkWeekOuterBoxFromPhoto,
+} from '@/lib/borders/sharkWeekConfig';
+import { SharkWeekAnimatedBorder } from '@/components/borders/SharkWeekAnimatedBorder';
+import type { BorderRenderPriority } from '@/lib/borders/borderPerformanceTypes';
+import { useReduceMotion } from '@/hooks/useReduceMotion';
+import { useRenderCountDebug } from '@/hooks/useRenderCountDebug';
+import {
+  perfDebugAdjustActiveBorderAnimations,
+  perfDebugEnabled,
+} from '@/lib/perf/performanceDebug';
 
 const AVATAR_TYPES: { key: AvatarType; label: string; icon: string }[] = [
   { key: 'illustrated', label: 'Illustrated', icon: 'sparkles' },
@@ -75,6 +103,8 @@ export type PulseAvatarRingStyle = {
   prizeTier?: PulsePrizeTier;
   /** When set, may select a bundled raster (e.g. beta-tester-border). */
   slug?: string | null;
+  /** Prize frame award month — drives June vs July leaderboard PNG art. */
+  monthStart?: string | null;
 };
 
 /** Maps equipped catalog frame → ring props for {@link AvatarDisplay}. */
@@ -87,6 +117,7 @@ export function pulseFrameFromUser(frame: PulseAvatarFrame | null | undefined): 
     ringCaption: frame.ringCaption ?? null,
     prizeTier: frame.prizeTier,
     slug: frame.slug,
+    monthStart: frame.monthStart,
   };
 }
 
@@ -109,6 +140,20 @@ interface AvatarDisplayProps {
    * Omit on avatar builder / previews so local DiceBear gradient choice still wins.
    */
   prioritizeRemoteAvatar?: boolean;
+  /** Pause prize-ring FX while a parent scroll view is moving. */
+  pauseMotion?: boolean;
+  /** Surface policy — feed-active vs profile-header, etc. */
+  motionPriority?: BorderRenderPriority;
+  /** Feed: only the snapped page; lists: viewability. Default true. */
+  motionActive?: boolean;
+  /** Parent list/scroll is moving — simplify or pause overlays. */
+  isScrolling?: boolean;
+  /** My Pulse: avatar header scrolled off-screen. */
+  headerVisible?: boolean;
+  /** Shop / customize preview — always full celebration. */
+  previewMode?: boolean;
+  /** Dev perf trace — post id, profile user id, etc. */
+  debugInstanceId?: string;
 }
 
 export function AvatarDisplay({
@@ -120,13 +165,47 @@ export function AvatarDisplay({
   pulseFrame,
   showOnlineDot,
   prioritizeRemoteAvatar,
+  pauseMotion = false,
+  motionPriority = 'default',
+  motionActive = true,
+  isScrolling = false,
+  headerVisible = true,
+  previewMode = false,
+  debugInstanceId,
 }: AvatarDisplayProps) {
+  const perfDebugId = debugInstanceId
+    ? `${motionPriority}:${size}:${debugInstanceId}`
+    : `${motionPriority}:${size}`;
+  useRenderCountDebug('AvatarDisplay', perfDebugId);
+  const deferHeroMotion = motionPriority === 'profile-header' && !previewMode;
+  const [heroMotionReady, setHeroMotionReady] = useState(!deferHeroMotion);
+
+  useEffect(() => {
+    if (!deferHeroMotion) {
+      setHeroMotionReady(true);
+      return;
+    }
+    setHeroMotionReady(false);
+    let cancelled = false;
+    const task = InteractionManager.runAfterInteractions(() => {
+      if (!cancelled) setHeroMotionReady(true);
+    });
+    return () => {
+      cancelled = true;
+      task.cancel?.();
+    };
+  }, [deferHeroMotion, debugInstanceId]);
+
+  const reducedMotion = useReduceMotion();
   const { avatarType, gradientAvatar, illustratedAvatar, accentColor } = useProfileCustomization();
   const ring = ringColor ?? accentColor;
   const strokeColor = pulseFrame?.ringColor ?? ring;
   const glowColor = pulseFrame?.glowColor;
-  const { source: rasterSource, innerOpeningFrac } = resolvePulseRingRaster(pulseFrame);
+  const { source: rasterSource, innerOpeningFrac, photoOffsetYFrac, photoScale } =
+    resolvePulseRingRaster(pulseFrame);
   const useRasterRing = rasterSource != null;
+  const effectivePhotoScale = useRasterRing ? photoScale : 1;
+  const displayPhotoSize = size * effectivePhotoScale;
   const ringW = Math.min(
     (pulseFrame?.borderWidth ?? 3) + (prizeTierIsGoldLike(pulseFrame?.prizeTier) ? 1 : 0),
     5,
@@ -144,30 +223,132 @@ export function AvatarDisplay({
   const outerBox = useRasterRing
     ? rasterRingOuterBoxSide(size, innerOpeningFrac) + captionBand
     : size + outerPadLegacy + captionBand;
+  const photoOffsetY = useRasterRing ? Math.round(outerBox * photoOffsetYFrac) : 0;
+  const photoTransform =
+    photoOffsetY !== 0 || effectivePhotoScale !== 1
+      ? ([
+          ...(photoOffsetY !== 0 ? [{ translateY: photoOffsetY as number }] : []),
+          ...(effectivePhotoScale !== 1 ? [{ scale: effectivePhotoScale as number }] : []),
+        ] as const)
+      : undefined;
+  const resolvedMotion = resolveBorderMotion({
+    priority: motionPriority,
+    outerBox,
+    isActive: motionActive,
+    isScrolling,
+    pauseMotion: pauseMotion || (deferHeroMotion && !heroMotionReady),
+    reducedMotion,
+    previewMode,
+    headerVisible,
+  });
+  const motionPaused = resolvedMotion.motionPaused;
+  const premiumOverlayIntensity = resolvedMotion.premiumOverlayIntensity;
+  const juneFxIntensity: 'lite' | 'full' =
+    resolvedMotion.visualMode === 'full' && size >= 56 ? 'full' : 'lite';
+  /** Must run unconditionally — hook inside; combine with motion policy below. */
+  const premiumOverlaySizeGate = usePremiumOverlayActive({ box: outerBox, previewMode });
+  const solsticeCollection = isSummerSolstice2026PulseCollectionActive();
+  const frameLeaderboardCollection = pulseFrame
+    ? leaderboardCollectionForFrame({
+        slug: pulseFrame.slug,
+        monthStart: pulseFrame.monthStart,
+      })
+    : null;
+
+  useEffect(() => {
+    if (!perfDebugEnabled) return;
+    const hasMotion =
+      !motionPaused &&
+      Boolean(
+        pulseFrame &&
+          (isEmeraldRenewalMay2026PulseFrameSlug(pulseFrame.slug) ||
+            isClassOf2026FrameSlug(pulseFrame.slug) ||
+            isSharkWeekFrameSlug(pulseFrame.slug) ||
+            solsticeCollection ||
+            pulseFrame.prizeTier),
+      );
+    if (hasMotion) {
+      perfDebugAdjustActiveBorderAnimations(1);
+      return () => perfDebugAdjustActiveBorderAnimations(-1);
+    }
+  }, [motionPaused, pulseFrame?.slug, pulseFrame?.prizeTier, solsticeCollection]);
+
   const captionFont = Math.max(5, Math.min(9, Math.round(size * 0.092)));
   const showEmeraldRenewalMotion = Boolean(
-    useRasterRing && size >= 22 && pulseFrame && isEmeraldRenewalMay2026PulseFrameSlug(pulseFrame.slug),
+    resolvedMotion.showEmeraldRenewal &&
+      useRasterRing &&
+      size >= 22 &&
+      pulseFrame &&
+      isEmeraldRenewalMay2026PulseFrameSlug(pulseFrame.slug) &&
+      !motionPaused,
   );
   /**
    * Class of 2026 graduation celebration overlay. Performance: only the larger
    * surfaces (profile / preview / featured) animate — feed, comments, and compact
    * lists stay static via {@link usePremiumOverlayActive}'s box-size gate.
    */
-  const classOf2026OverlayActive = usePremiumOverlayActive({ box: outerBox });
+  const classOf2026OverlayActive =
+    resolvedMotion.showClassOf2026Overlay &&
+    premiumOverlaySizeGate &&
+    !motionPaused;
   const showClassOf2026Motion = Boolean(
     useRasterRing && pulseFrame && isClassOf2026FrameSlug(pulseFrame.slug) && classOf2026OverlayActive,
   );
   const burstTier: PrizeFireworksTier | null = prizeTierToFireworksTier(pulseFrame?.prizeTier);
-  const showRasterGoldFireworks = Boolean(
-    useRasterRing && size >= 22 && pulseFrame?.prizeTier === 'gold',
-  );
-  /** Monthly podium / Solstice silver & bronze PNG rings — light looping sparkles (gold uses heavier burst above). */
-  const showRasterSilverBronzeSparkle = Boolean(
+  const solsticePrizeTier =
+    pulseFrame?.prizeTier === 'gold' ||
+    pulseFrame?.prizeTier === 'silver' ||
+    pulseFrame?.prizeTier === 'bronze'
+      ? pulseFrame.prizeTier
+      : null;
+  const showRetro80sBorderFx = Boolean(
     useRasterRing &&
-      size >= 22 &&
-      (pulseFrame?.prizeTier === 'silver' || pulseFrame?.prizeTier === 'bronze'),
+      pulseFrame?.slug === PULSE_RETRO_80S_NEON_FRAME_SLUG &&
+      !motionPaused,
   );
-  const showProceduralFireworks = Boolean(!useRasterRing && burstTier && size >= 22);
+  const showHealthcareHorrorBorderFx = Boolean(
+    useRasterRing &&
+      pulseFrame?.slug === PULSE_HEALTHCARE_HORROR_STORIES_FRAME_SLUG &&
+      !motionPaused,
+  );
+  const showJuneLeaderboardFx = Boolean(
+    resolvedMotion.showJuneLeaderboardFx &&
+      useRasterRing &&
+      size >= 22 &&
+      frameLeaderboardCollection === 'june-solstice' &&
+      solsticePrizeTier &&
+      !motionPaused,
+  );
+  const showJulyLeaderboardFx = Boolean(
+    resolvedMotion.showJulyLeaderboardFx &&
+      useRasterRing &&
+      size >= 22 &&
+      frameLeaderboardCollection === 'july-independence' &&
+      solsticePrizeTier &&
+      !motionPaused,
+  );
+  const showRasterGoldFireworks = Boolean(
+    resolvedMotion.showGoldFireworks &&
+      useRasterRing &&
+      size >= 22 &&
+      pulseFrame?.prizeTier === 'gold' &&
+      frameLeaderboardCollection !== 'june-solstice' &&
+      frameLeaderboardCollection !== 'july-independence' &&
+      !motionPaused,
+  );
+  /** Monthly podium PNG rings — legacy months only; June/July use collection rasters + optional FX. */
+  const showRasterSilverBronzeSparkle = Boolean(
+    resolvedMotion.showSilverBronzeSparkle &&
+      useRasterRing &&
+      size >= 22 &&
+      (pulseFrame?.prizeTier === 'silver' || pulseFrame?.prizeTier === 'bronze') &&
+      frameLeaderboardCollection !== 'june-solstice' &&
+      frameLeaderboardCollection !== 'july-independence' &&
+      !motionPaused,
+  );
+  const showProceduralFireworks = Boolean(
+    resolvedMotion.showProceduralFireworks && !useRasterRing && burstTier && size >= 22 && !motionPaused,
+  );
   const fireworksPalette =
     (showProceduralFireworks || showRasterGoldFireworks || showRasterSilverBronzeSparkle) && pulseFrame
       ? (burstTier === 'gold' || pulseFrame.prizeTier === 'gold'
@@ -232,6 +413,70 @@ export function AvatarDisplay({
     );
   })();
 
+  const sharkWeekEquipped = Boolean(pulseFrame && isSharkWeekFrameSlug(pulseFrame.slug));
+  if (sharkWeekEquipped) {
+    const sharkBox = sharkWeekOuterBoxFromPhoto(size);
+    const sharkAvatar = sharkWeekAvatarPlacement(sharkBox);
+    const sharkIntensity = sharkWeekIntensityFromMotion({
+      previewMode,
+      visualMode: resolvedMotion.visualMode,
+      photoDiameter: size,
+    });
+    let sharkAvatarUri: string | null = null;
+    if (prioritizeRemoteAvatar && avatarUrl?.trim()) {
+      sharkAvatarUri = avatarUrl.trim();
+    } else if (avatarType === 'photo' && avatarUrl) {
+      sharkAvatarUri = avatarUrl;
+    } else if (avatarType === 'illustrated') {
+      sharkAvatarUri = buildDiceBearUrl(illustratedAvatar, size * 2);
+    }
+
+    return (
+      <TouchableOpacity
+        onPress={onPress}
+        activeOpacity={0.8}
+        disabled={!onPress}
+        style={styles.avatarTap}
+      >
+        <View style={{ width: sharkBox, height: sharkBox, position: 'relative' }}>
+          <SharkWeekAnimatedBorder
+            size={sharkBox}
+            avatarUri={sharkAvatarUri}
+            autoPlay={!motionPaused && resolvedMotion.visualMode !== 'static'}
+            loop
+            intensity={sharkIntensity}
+            reducedMotion={reducedMotion}
+          />
+          {showOnlineDot ? (
+            <View
+              style={[
+                styles.onlineDot,
+                {
+                  top: sharkAvatar.top + 2,
+                  left: sharkAvatar.left + 2,
+                },
+              ]}
+            />
+          ) : null}
+          {showEdit ? (
+            <View
+              style={[
+                styles.editBadge,
+                {
+                  backgroundColor: strokeColor,
+                  bottom: sharkBox - sharkAvatar.top - sharkAvatar.size + 2,
+                  right: sharkBox - sharkAvatar.left - sharkAvatar.size + 2,
+                },
+              ]}
+            >
+              <Ionicons name="camera" size={14} color="#FFF" />
+            </View>
+          ) : null}
+        </View>
+      </TouchableOpacity>
+    );
+  }
+
   return (
     <TouchableOpacity
       onPress={onPress}
@@ -245,7 +490,7 @@ export function AvatarDisplay({
           {
             width: outerBox,
             height: outerBox,
-            borderRadius: outerBox / 2,
+            borderRadius: useRasterRing ? 0 : outerBox / 2,
             borderColor: strokeColor,
             borderWidth: effectiveBorderW,
             overflow: 'visible',
@@ -276,13 +521,13 @@ export function AvatarDisplay({
             <PulseAvatarRingCaption
               boxSize={outerBox}
               ringWidth={ringW}
-              photoDiameter={size}
+              photoDiameter={displayPhotoSize}
               text={cap!}
               textColor={strokeColor}
               fontSize={captionFont}
             />
           ) : null}
-          {content}
+          <View style={photoTransform ? { transform: [...photoTransform] } : undefined}>{content}</View>
         </View>
         {useRasterRing && rasterSource ? (
           <Image
@@ -301,6 +546,22 @@ export function AvatarDisplay({
             {...pulseImageListThumbProps}
           />
         ) : null}
+        {showRetro80sBorderFx ? (
+          <Retro80sBorderFx
+            box={outerBox}
+            photoDiameter={size}
+            active
+            innerOpeningFrac={innerOpeningFrac ?? RASTER_RETRO_80S_NEON_INNER_OPENING_FRAC}
+          />
+        ) : null}
+        {showHealthcareHorrorBorderFx ? (
+          <HealthcareHorrorStoriesBorderFx
+            box={outerBox}
+            photoDiameter={size}
+            active
+            innerOpeningFrac={innerOpeningFrac ?? RASTER_HEALTHCARE_HORROR_INNER_OPENING_FRAC}
+          />
+        ) : null}
         {showEmeraldRenewalMotion ? (
           <EmeraldRenewalRingMotion ringDiameter={outerBox} active />
         ) : null}
@@ -316,8 +577,28 @@ export function AvatarDisplay({
             }}
             pointerEvents="none"
           >
-            <PremiumBorderOverlay box={outerBox} premiumType="classOf2026" />
+            <PremiumBorderOverlay
+              box={outerBox}
+              premiumType="classOf2026"
+              animationIntensity={premiumOverlayIntensity}
+            />
           </View>
+        ) : null}
+        {showJuneLeaderboardFx && solsticePrizeTier ? (
+          <JuneLeaderboardBorderFx
+            box={outerBox}
+            tier={solsticePrizeTier}
+            active
+            intensity={juneFxIntensity}
+          />
+        ) : null}
+        {showJulyLeaderboardFx && solsticePrizeTier ? (
+          <JulyLeaderboardBorderFx
+            box={outerBox}
+            tier={solsticePrizeTier}
+            active
+            intensity={juneFxIntensity}
+          />
         ) : null}
         {showRasterGoldFireworks && pulseFrame ? (
           <GoldFireworksBurst

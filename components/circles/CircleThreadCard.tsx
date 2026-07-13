@@ -12,6 +12,9 @@ import { buildNeonPillTags } from '@/lib/buildNeonPillTags';
 import { pulseImageCircleWallProps } from '@/lib/pulseImage';
 
 import { flairLabelForThread } from '@/lib/circleFlairs';
+import { getCircleCardFillStyle } from '@/lib/circles/circleThemedCard';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { AppThemedCardShell } from '@/components/theme/AppThemedCardShell';
 
 type Props = {
   thread: CircleThread;
@@ -39,6 +42,7 @@ export function CircleThreadCard({
   hasNewActivity,
   onReport,
 }: Props) {
+  const { currentTheme: theme } = useAppTheme();
   const isAnonymousRoom = isAnonymousRoomProp ?? isAnonymousConfessionCircle(thread.circleSlug);
 
   const author: CreatorSummary = useMemo(
@@ -74,12 +78,37 @@ export function CircleThreadCard({
         }
       : { elevation: 3 };
 
+  const cardShell = useMemo(() => getCircleCardFillStyle(theme), [theme]);
+  const themed = useMemo(
+    () => ({
+      name: { color: theme.text },
+      subtle: { color: theme.textMuted },
+      time: { color: theme.textMuted },
+      kindShort: { color: theme.textMuted },
+      sep: { color: theme.textMuted },
+      title: { color: theme.text },
+      body: { color: theme.textMuted },
+      statText: { color: theme.textMuted },
+      footer: { borderTopColor: theme.divider },
+      thumb: { backgroundColor: theme.cardAlt },
+      stripe: { backgroundColor: theme.chipBackground },
+    }),
+    [theme],
+  );
+
   return (
-    <View style={[styles.wrap, cardShadow, hasNewActivity ? { borderLeftWidth: 3, borderLeftColor: accent } : null]}>
+    <AppThemedCardShell
+      borderRadius={rhythm.cardRadius}
+      style={[
+        styles.wrapOuter,
+        hasNewActivity ? { borderLeftWidth: 3, borderLeftColor: accent } : null,
+      ]}
+    >
+      <View style={[styles.wrap, cardShell, cardShadow]}>
       <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.9}>
         <View style={[styles.accentHair, { backgroundColor: accent }]} />
 
-        <View style={styles.discussionStripe}>
+        <View style={[styles.discussionStripe, themed.stripe]}>
           <Ionicons name="chatbubbles-outline" size={12} color={accent} />
           <Text style={[styles.discussionStripeText, { color: accent }]}>Discussion</Text>
         </View>
@@ -93,7 +122,7 @@ export function CircleThreadCard({
             <BorderedAvatar
               size={34}
               avatarUrl={author.avatarUrl}
-              ringColor={colors.dark.border}
+              ringColor={theme.border}
               pulseAvatarFrame={author.pulseAvatarFrame}
               ownerDisplayName={displayName}
               userId={author.id}
@@ -104,7 +133,7 @@ export function CircleThreadCard({
             <BorderedAvatar
               size={34}
               avatarUrl={author.avatarUrl}
-              ringColor={colors.dark.border}
+              ringColor={theme.border}
               pulseAvatarFrame={author.pulseAvatarFrame}
               ownerDisplayName={displayName}
               userId={author.id}
@@ -114,32 +143,32 @@ export function CircleThreadCard({
           )}
           <View style={styles.topMid}>
             <View style={styles.nameRow}>
-              <Text style={styles.name} numberOfLines={1}>
+              <Text style={[styles.name, themed.name]} numberOfLines={1}>
                 {displayName}
               </Text>
               {!isAnonymousRoom && author.isVerified ? (
                 <Ionicons name="checkmark-circle" size={14} color={colors.primary.teal} />
               ) : null}
             </View>
-            <Text style={styles.subtle} numberOfLines={1}>
+            <Text style={[styles.subtle, themed.subtle]} numberOfLines={1}>
               {isAnonymousRoom
                 ? 'Anonymous'
                 : buildNeonPillTags(author).join(' · ') || '\u00a0'}
             </Text>
           </View>
-          <Text style={styles.time}>{timeAgo(thread.createdAt)}</Text>
+          <Text style={[styles.time, themed.time]}>{timeAgo(thread.createdAt)}</Text>
         </View>
 
         <Text style={styles.circleLine} numberOfLines={1}>
           <Text style={[styles.circleName, { color: accent }]}>{circleName}</Text>
-          <Text style={styles.sep}> · </Text>
-          <Text style={styles.kindShort}>{flairLabelForThread(thread)}</Text>
+          <Text style={[styles.sep, themed.sep]}> · </Text>
+          <Text style={[styles.kindShort, themed.kindShort]}>{flairLabelForThread(thread)}</Text>
         </Text>
 
-        <Text style={styles.title} numberOfLines={2}>
+        <Text style={[styles.title, themed.title]} numberOfLines={2}>
           {thread.title}
         </Text>
-        <Text style={styles.body} numberOfLines={2}>
+        <Text style={[styles.body, themed.body]} numberOfLines={2}>
           {thread.body}
         </Text>
 
@@ -147,23 +176,23 @@ export function CircleThreadCard({
           <Image
             recyclingKey={`${thread.id}:${thread.mediaThumbUrl}`}
             source={{ uri: thread.mediaThumbUrl }}
-            style={styles.thumb}
+            style={[styles.thumb, themed.thumb]}
             contentFit="cover"
             {...pulseImageCircleWallProps}
           />
         ) : null}
 
-        <View style={styles.footer}>
+        <View style={[styles.footer, themed.footer]}>
           <View style={styles.stats}>
             {(thread.reactionCount ?? 0) > 0 ? (
               <View style={styles.stat}>
-                <Ionicons name="heart-outline" size={15} color={colors.dark.textMuted} />
-                <Text style={styles.statText}>{formatCount(thread.reactionCount)}</Text>
+                <Ionicons name="heart-outline" size={15} color={theme.textMuted} />
+                <Text style={[styles.statText, themed.statText]}>{formatCount(thread.reactionCount)}</Text>
               </View>
             ) : null}
             <View style={styles.stat}>
-              <Ionicons name="chatbubble-ellipses-outline" size={15} color={colors.dark.textMuted} />
-              <Text style={styles.statText}>{formatCount(thread.replyCount)}</Text>
+              <Ionicons name="chatbubble-ellipses-outline" size={15} color={theme.textMuted} />
+              <Text style={[styles.statText, themed.statText]}>{formatCount(thread.replyCount)}</Text>
             </View>
           </View>
           {showShare ? (
@@ -171,23 +200,24 @@ export function CircleThreadCard({
           ) : null}
           {onReport ? (
             <TouchableOpacity onPress={onReport} hitSlop={8}>
-              <Ionicons name="flag-outline" size={16} color={colors.dark.textMuted} />
+              <Ionicons name="flag-outline" size={16} color={theme.textMuted} />
             </TouchableOpacity>
           ) : null}
         </View>
       </TouchableOpacity>
     </View>
+    </AppThemedCardShell>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
+  wrapOuter: {
     marginHorizontal: rhythm.circleRoomHorizontalInset,
     marginTop: rhythm.cardGap,
+  },
+  wrap: {
     borderRadius: rhythm.cardRadius,
-    backgroundColor: colors.dark.card,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.07)',
     overflow: 'hidden',
     minHeight: rhythm.cardMinHeightLarge,
   },

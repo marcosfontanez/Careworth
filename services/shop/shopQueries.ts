@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { isHiddenRetiredCatalogBorder } from '@/lib/shop/catalogUtils';
 import { rpcEconomyCreateOrGetWallets } from '@/services/shop/economyRpc';
 import { supabaseMessage } from '@/utils/supabaseErrors';
 import type {
@@ -86,15 +87,9 @@ export const shopQueriesService = {
 
   /**
    * Pulse Shop "Retired" chip — browse archive of borders that are no longer sold.
-   *
-   * **Currently disabled:** the broad DB query also pulled leaderboard / earned-only
-   * frames that aren’t “retired shop drops.” Until we curate a dedicated signal (or
-   * query) for real retired catalog items, this returns an empty list so the Retired
-   * UI stays available but shows nothing.
-   *
-   * When re-enabled, the query captures retired signals:
-   * `is_active = false`, `expires_at <= now`, `is_retired`, `availability_status = retired`,
-   * with client-side filters to exclude leaderboard / beta / earned-only clutter.
+   * Rows must set `metadata.retired_catalog_visible = true` (see border-retirement migrations).
+   * Client-side filters drop hidden test SKUs and leaderboard clutter via
+   * {@link isHiddenRetiredCatalogBorder}.
    */
   async getRetiredBorders(limit = 80): Promise<ShopItemRow[]> {
     const { data, error } = await supabase
@@ -106,7 +101,7 @@ export const shopQueriesService = {
       .order('updated_at', { ascending: false })
       .limit(limit);
     if (error) throw error;
-    return (data ?? []) as unknown as ShopItemRow[];
+    return ((data ?? []) as unknown as ShopItemRow[]).filter((row) => !isHiddenRetiredCatalogBorder(row));
   },
 
   async getSparkWallet(userId: string): Promise<SparkWalletRow | null> {
@@ -183,6 +178,18 @@ export const shopQueriesService = {
       out.push(...((data ?? []) as unknown as ShopItemRow[]));
     }
     return out;
+  },
+
+  async getShopItemBySlug(slug: string): Promise<ShopItemRow | null> {
+    const normalized = slug.trim().toLowerCase();
+    if (!normalized) return null;
+    const { data, error } = await supabase
+      .from('shop_items')
+      .select('*')
+      .eq('slug', normalized)
+      .maybeSingle();
+    if (error) throw error;
+    return (data as ShopItemRow | null) ?? null;
   },
 
   async getProfilesUsernameMap(userIds: string[]): Promise<Record<string, string>> {

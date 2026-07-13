@@ -11,8 +11,7 @@ import {
   ScrollView,
   FlatList,
 } from 'react-native';
-import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
-import * as Linking from 'expo-linking';
+import { CameraView, type CameraType } from 'expo-camera';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -30,6 +29,7 @@ import { useFeatureFlags } from '@/lib/featureFlags';
 import { postsService } from '@/services/supabase';
 import { DuetParentPreview, type DuetParentLayoutMode } from '@/components/feed/DuetParentPreview';
 import { getSoundRowPickerListWindow } from '@/lib/feedVideoListWindow';
+import { ensureVideoRecorderAccess } from '@/lib/permissions/requestMediaPermission';
 
 const VIDEO_CAMERA_SOUND_LIST_WINDOW = getSoundRowPickerListWindow();
 
@@ -67,8 +67,11 @@ export default function CreateVideoCameraScreen() {
   const insets = useSafeAreaInsets();
   const showToast = useToast((s) => s.show);
   const camRef = useRef<CameraView>(null);
-  const [camPerm, requestCam] = useCameraPermissions();
-  const [micPerm, requestMic] = useMicrophonePermissions();
+  const permFlowStarted = useRef(false);
+  const [permChecking, setPermChecking] = useState(true);
+  const [recorderAccess, setRecorderAccess] = useState<{ camera: boolean; microphone: boolean } | null>(
+    null,
+  );
 
   const [camReady, setCamReady] = useState(false);
   const [facing, setFacing] = useState<'front' | 'back'>('back');
@@ -130,13 +133,22 @@ export default function CreateVideoCameraScreen() {
     };
   }, [soundPostIdTrim, showToast]);
 
-  useEffect(() => {
-    if (!camPerm?.granted) void requestCam();
-  }, [camPerm?.granted, requestCam]);
+  const runPermissionFlow = useCallback(async () => {
+    setPermChecking(true);
+    try {
+      const access = await ensureVideoRecorderAccess();
+      setRecorderAccess(access);
+      return access;
+    } finally {
+      setPermChecking(false);
+    }
+  }, []);
 
   useEffect(() => {
-    if (!micPerm?.granted) void requestMic();
-  }, [micPerm?.granted, requestMic]);
+    if (permFlowStarted.current) return;
+    permFlowStarted.current = true;
+    void runPermissionFlow();
+  }, [runPermissionFlow]);
 
   useEffect(() => {
     if (!recording) return;
@@ -242,7 +254,7 @@ export default function CreateVideoCameraScreen() {
     router.back();
   }, [recording, router, stopRecordingOnly]);
 
-  if (!camPerm || !micPerm) {
+  if (permChecking && !recorderAccess) {
     return (
       <View style={[styles.centered, { paddingTop: insets.top }]}>
         <ActivityIndicator color={colors.primary.teal} />
@@ -250,72 +262,43 @@ export default function CreateVideoCameraScreen() {
     );
   }
 
-  if (!camPerm.granted || !micPerm.granted) {
-    /**
-     * Permission-specific copy. `canAskAgain === false` means the user has
-     * previously denied + "Don't ask again" was set (Android) or they need to
-     * change permission in iOS Settings → PulseVerse → Camera / Microphone.
-     * In that case Try Again will no-op, so we promote Open Settings.
-     */
-    const camDenied = !camPerm.granted;
-    const micDenied = !micPerm.granted;
-    const camLocked = camDenied && !camPerm.canAskAgain;
-    const micLocked = micDenied && !micPerm.canAskAgain;
-    const anyLocked = camLocked || micLocked;
-    const both = camDenied && micDenied;
+  const cameraGranted = recorderAccess?.camera === true;
+  const micGranted = recorderAccess?.microphone === true;
 
+  if (!cameraGranted || !micGranted) {
+    const both = !cameraGranted && !micGranted;
     let title: string;
     let body: string;
     if (both) {
       title = 'Camera & microphone needed';
-      body = 'PulseVerse needs camera and microphone access to record short videos. You can change this anytime in Settings.';
-    } else if (camDenied) {
+      body =
+        'PulseVerse needs camera and microphone access to record short videos. You can keep browsing without them.';
+    } else if (!cameraGranted) {
       title = 'Camera access needed';
-      body = 'PulseVerse needs camera access to record video. Microphone is already granted.';
+      body = 'PulseVerse needs camera access to record video. You can keep browsing without camera access.';
     } else {
       title = 'Microphone access needed';
-      body = 'PulseVerse needs microphone access to record audio with your video. Camera is already granted.';
+      body = 'PulseVerse needs microphone access to record audio with your video.';
     }
-    if (anyLocked) {
-      body += '\n\nTap "Open Settings" to enable access in PulseVerse → Permissions.';
-    }
-
-    const onTryAgain = () => {
-      if (camDenied) void requestCam();
-      if (micDenied) void requestMic();
-    };
-    const onOpenSettings = () => {
-      void Linking.openSettings().catch(() => {});
-    };
 
     return (
       <View style={[styles.centered, { paddingTop: insets.top, paddingHorizontal: 24 }]}>
         <Text style={styles.permTitle}>{title}</Text>
         <Text style={styles.permSub}>{body}</Text>
-        {anyLocked ? (
-          <>
-            <TouchableOpacity style={styles.permBtn} onPress={onOpenSettings}>
-              <Text style={styles.permBtnText}>Open Settings</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.permSecondary} onPress={onTryAgain}>
-              <Text style={styles.permSecondaryText}>Try Again</Text>
-            </TouchableOpacity>
-          </>
-        ) : (
-          <>
-            <TouchableOpacity style={styles.permBtn} onPress={onTryAgain}>
-              <Text style={styles.permBtnText}>Try Again</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.permSecondary} onPress={onOpenSettings}>
-              <Text style={styles.permSecondaryText}>Open Settings</Text>
-            </TouchableOpacity>
-          </>
-        )}
+        <TouchableOpacity
+          style={styles.permBtn}
+          onPress={() => {
+            void runPermissionFlow();
+          }}
+          disabled={permChecking}
+        >
+          <Text style={styles.permBtnText}>{permChecking ? 'Checking…' : 'Try Again'}</Text>
+        </TouchableOpacity>
         <TouchableOpacity
           style={[styles.permSecondary, { marginTop: 8 }]}
           onPress={() => router.back()}
         >
-          <Text style={styles.permSecondaryText}>Cancel</Text>
+          <Text style={styles.permSecondaryText}>Not Now</Text>
         </TouchableOpacity>
       </View>
     );

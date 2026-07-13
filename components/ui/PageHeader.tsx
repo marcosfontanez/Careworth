@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, layout, typography, iconSize, typeRoles, borderRadius } from '@/theme';
+import { useAppTheme } from '@/hooks/useAppTheme';
 
 type LayoutMode = 'balanced' | 'split';
 
@@ -22,6 +23,8 @@ export type PageHeaderProps = {
   /** Fixed width on the right for optical balance when `layout="balanced"` and no trailing. */
   balancedEndWidth?: number;
   backAccessibilityLabel?: string;
+  /** When true, title/subtitle/back use app theme tokens. */
+  themed?: boolean;
 };
 
 /**
@@ -38,7 +41,13 @@ export function PageHeader({
   balancedEndWidth = 40,
   backAccessibilityLabel = 'Back',
   splitTopInsetExtra = 8,
+  themed = false,
 }: PageHeaderProps) {
+  const { currentTheme: theme } = useAppTheme();
+  const backColor = themed ? theme.text : colors.dark.text;
+  const titleColor = themed ? theme.text : colors.dark.text;
+  const subtitleColor = themed ? theme.textMuted : colors.dark.textMuted;
+
   const showBack = !!onBack;
 
   if (layoutMode === 'balanced') {
@@ -46,14 +55,14 @@ export function PageHeader({
       <View style={[styles.topBar, { paddingTop: insetTop + 6 }]}>
         {showBack ? (
           <TouchableOpacity style={styles.backBtn} onPress={onBack} hitSlop={12} accessibilityRole="button">
-            <Ionicons name="chevron-back" size={iconSize.md} color={colors.dark.text} />
+            <Ionicons name="chevron-back" size={iconSize.md} color={backColor} />
           </TouchableOpacity>
         ) : (
           <View style={styles.backBtn} />
         )}
         <View style={styles.titleBlock}>
-          <Text style={styles.screenTitle}>{title}</Text>
-          {subtitle ? <Text style={styles.screenSub}>{subtitle}</Text> : null}
+          <Text style={[styles.screenTitle, { color: titleColor }]}>{title}</Text>
+          {subtitle ? <Text style={[styles.screenSub, { color: subtitleColor }]}>{subtitle}</Text> : null}
         </View>
         <View style={{ width: balancedEndWidth }} />
       </View>
@@ -71,15 +80,15 @@ export function PageHeader({
             accessibilityRole="button"
             accessibilityLabel={backAccessibilityLabel}
           >
-            <Ionicons name="chevron-back" size={26} color={colors.dark.text} />
+            <Ionicons name="chevron-back" size={26} color={backColor} />
           </TouchableOpacity>
         ) : (
           <View style={styles.backBtnPadded} />
         )}
         {trailing ? <View style={styles.trailingWrap}>{trailing}</View> : <View style={{ minWidth: 44 }} />}
       </View>
-      <Text style={styles.shopTitle}>{title}</Text>
-      {subtitle ? <Text style={styles.shopSub}>{subtitle}</Text> : null}
+      <Text style={[styles.shopTitle, { color: titleColor }]}>{title}</Text>
+      {subtitle ? <Text style={[styles.shopSub, { color: subtitleColor }]}>{subtitle}</Text> : null}
     </View>
   );
 }

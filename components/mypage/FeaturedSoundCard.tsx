@@ -16,6 +16,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect } from '@react-navigation/native';
 import { colors, borderRadius, spacing, shadows } from '@/theme';
+import { useMyPulseSurfaceTheme } from '@/contexts/ProfileRenderThemeContext';
+import { isLightAppThemeKey } from '@/theme/appThemes';
 import { pulseImageListThumbProps } from '@/lib/pulseImage';
 import type { UserProfile } from '@/types';
 import { isLikelyDirectAudioUrl } from '@/lib/profileAudio';
@@ -78,6 +80,8 @@ interface Props {
   /** Show placeholder for owner when no song set. */
   alwaysShow?: boolean;
   onCustomize?: () => void;
+  /** Pause EQ + progress UI churn while the parent page scrolls. */
+  motionPaused?: boolean;
 }
 
 /**
@@ -92,7 +96,10 @@ export function FeaturedSoundCard({
   profileViewAutoplay = true,
   alwaysShow = false,
   onCustomize,
+  motionPaused = false,
 }: Props) {
+  const theme = useMyPulseSurfaceTheme();
+  const lightCard = isLightAppThemeKey(theme.key);
   const fs = user.featuredSound;
   const title = fs?.title ?? user.profileSongTitle ?? '';
   const artist = fs?.artist ?? user.profileSongArtist ?? '';
@@ -161,6 +168,11 @@ export function FeaturedSoundCard({
    * would tear down & rebuild the player on every toggle).
    */
   const loopingRef = useRef(true);
+  const motionPausedRef = useRef(motionPaused);
+
+  useEffect(() => {
+    motionPausedRef.current = motionPaused;
+  }, [motionPaused]);
 
   const [playing, setPlaying] = useState(false);
   const [positionMs, setPositionMs] = useState(0);
@@ -191,6 +203,12 @@ export function FeaturedSoundCard({
 
   const onPlaybackStatus = useCallback((status: AudioStatusLike) => {
     if (!status.isLoaded) return;
+    if (motionPausedRef.current) {
+      if (typeof status.duration === 'number' && status.duration > 0) {
+        setDurationMs(Math.round(status.duration * 1000));
+      }
+      return;
+    }
     if (!seekingRef.current && typeof status.currentTime === 'number') {
       setPositionMs(Math.max(0, Math.round(status.currentTime * 1000)));
     }
@@ -435,15 +453,15 @@ export function FeaturedSoundCard({
     <View
       style={[
         styles.card,
-        { borderColor: 'rgba(255,255,255,0.12)' },
+        { borderColor: lightCard ? theme.border : 'rgba(255,255,255,0.12)' },
       ]}
     >
       <LinearGradient
-        colors={[
-          'rgba(20,184,166,0.07)',
-          'rgba(15,28,48,0.38)',
-          'rgba(6,12,22,0.18)',
-        ]}
+        colors={
+          lightCard
+            ? [theme.card, theme.cardAlt, theme.surface]
+            : ['rgba(20,184,166,0.07)', 'rgba(15,28,48,0.38)', 'rgba(6,12,22,0.18)']
+        }
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.inner}
@@ -452,7 +470,7 @@ export function FeaturedSoundCard({
           <View style={styles.kickerChip}>
             <Ionicons name="musical-notes" size={12} color={colors.primary.teal} />
             <Text style={styles.kickerText}>Current Vibe</Text>
-            {playing ? <LiveEqIndicator accent={colors.primary.teal} /> : null}
+            {playing && !motionPaused ? <LiveEqIndicator accent={colors.primary.teal} /> : null}
           </View>
           <View style={styles.headActions}>
             <TouchableOpacity
@@ -533,13 +551,21 @@ export function FeaturedSoundCard({
 
           <View style={styles.middle}>
             <Text
-              style={[styles.title, !hasTrack && styles.placeholderText]}
+              style={[
+                styles.title,
+                lightCard ? { color: theme.text } : null,
+                !hasTrack && styles.placeholderText,
+              ]}
               numberOfLines={1}
             >
               {displayTitle || 'Nothing playing'}
             </Text>
             <Text
-              style={[styles.artist, !hasTrack && styles.placeholderMuted]}
+              style={[
+                styles.artist,
+                lightCard ? { color: theme.textMuted } : null,
+                !hasTrack && styles.placeholderMuted,
+              ]}
               numberOfLines={1}
             >
               {displayArtist}
@@ -559,7 +585,15 @@ export function FeaturedSoundCard({
               <Ionicons
                 name="play-skip-back"
                 size={18}
-                color={streamReady ? colors.dark.text : colors.dark.textMuted}
+                color={
+                  streamReady
+                    ? lightCard
+                      ? theme.text
+                      : colors.dark.text
+                    : lightCard
+                      ? theme.textMuted
+                      : colors.dark.textMuted
+                }
               />
             </TouchableOpacity>
             <TouchableOpacity
@@ -590,7 +624,15 @@ export function FeaturedSoundCard({
               <Ionicons
                 name="play-skip-forward"
                 size={18}
-                color={streamReady ? colors.dark.text : colors.dark.textMuted}
+                color={
+                  streamReady
+                    ? lightCard
+                      ? theme.text
+                      : colors.dark.text
+                    : lightCard
+                      ? theme.textMuted
+                      : colors.dark.textMuted
+                }
               />
             </TouchableOpacity>
           </View>

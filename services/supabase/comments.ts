@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import { COMMENT_MAX_LENGTH } from '@/constants';
 import { normalizePostReactionKind } from '@/lib/postReactions';
+import { platformRateLimitUserMessage } from '@/lib/platformRateLimit';
 import type { PostReactionKind } from '@/types';
 import { PROFILE_SELECT_CREATOR_WITH_FRAME } from '@/services/supabase/profileRowMapper';
 import { hydrateReplyRowsWithAuthors } from '@/lib/postgrestViewerSafeEmbeds';
@@ -108,7 +109,10 @@ export const commentsService = {
       .select()
       .single();
 
-    if (error) throw error;
+    if (error) {
+      const limited = platformRateLimitUserMessage(error);
+      throw new Error(limited ?? error.message);
+    }
     return data;
   },
 

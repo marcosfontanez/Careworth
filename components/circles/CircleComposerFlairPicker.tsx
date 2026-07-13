@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { ScrollView, Text, TouchableOpacity, StyleSheet, View } from 'react-native';
-import { colors, borderRadius } from '@/theme';
+import { borderRadius } from '@/theme';
+import { useAppTheme } from '@/hooks/useAppTheme';
 import {
   getComposerFlairOptions,
   safetyNoteForFlairTag,
@@ -38,6 +39,7 @@ export function CircleComposerFlairPicker({
   hint,
   showOptionalHint = true,
 }: Props) {
+  const { currentTheme: theme } = useAppTheme();
   const options = getComposerFlairOptions(slug, categories);
   const safety = safetyNoteForFlairTag(selected);
   const helper =
@@ -50,8 +52,8 @@ export function CircleComposerFlairPicker({
 
   return (
     <View style={styles.wrap}>
-      <Text style={styles.label}>{label}</Text>
-      {helper ? <Text style={styles.hint}>{helper}</Text> : null}
+      <Text style={[styles.label, { color: theme.text }]}>{label}</Text>
+      {helper ? <Text style={[styles.hint, { color: theme.textMuted }]}>{helper}</Text> : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         {options.map((opt) => {
           const tag = opt.flairTag!;
@@ -67,40 +69,38 @@ export function CircleComposerFlairPicker({
               accessibilityLabel={`${opt.label} flair${isActive ? ', selected' : ''}`}
               style={[
                 styles.chip,
+                { borderColor: theme.border, backgroundColor: theme.chipBackground },
                 isActive && { borderColor: accent.color, backgroundColor: `${accent.color}18` },
               ]}
             >
-              <Text style={[styles.chipText, isActive && { color: accent.color, fontWeight: '700' }]}>
+              <Text style={[styles.chipText, { color: theme.textMuted }, isActive && { color: accent.color, fontWeight: '700' }]}>
                 {opt.label}
               </Text>
             </TouchableOpacity>
           );
         })}
       </ScrollView>
-      {safety ? <Text style={styles.safety}>{safety}</Text> : null}
+      {safety ? <Text style={[styles.safety, { color: theme.textMuted }]}>{safety}</Text> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { marginHorizontal: 14, marginBottom: 10 },
-  label: { fontSize: 13, fontWeight: '700', color: colors.dark.textPrimary, marginBottom: 2 },
-  hint: { fontSize: 12, color: colors.dark.textMuted, marginBottom: 8 },
+  label: { fontSize: 13, fontWeight: '700', marginBottom: 2 },
+  hint: { fontSize: 12, marginBottom: 8 },
   row: { gap: 8, paddingVertical: 2 },
   chip: {
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: borderRadius.full,
     borderWidth: 1,
-    borderColor: colors.dark.border,
-    backgroundColor: colors.dark.card,
   },
-  chipText: { fontSize: 13, color: colors.dark.textSecondary, fontWeight: '600' },
+  chipText: { fontSize: 13, fontWeight: '600' },
   safety: {
     marginTop: 8,
     fontSize: 12,
     lineHeight: 17,
-    color: colors.dark.textMuted,
     fontStyle: 'italic',
   },
 });

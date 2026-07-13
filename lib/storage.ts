@@ -355,6 +355,13 @@ function fileExtForUpload(file: { uri: string; type?: string; name?: string }): 
     if (t.includes('gif')) return 'gif';
     return 'jpg';
   }
+  if (t.startsWith('audio/')) {
+    if (t.includes('mpeg') || t.includes('mp3')) return 'mp3';
+    if (t.includes('wav')) return 'wav';
+    if (t.includes('aac')) return 'aac';
+    if (t.includes('m4a') || t.includes('mp4')) return 'm4a';
+    return 'm4a';
+  }
   if (t.includes('quicktime')) return 'mov';
   if (t.includes('mp4')) return 'mp4';
   if (t.includes('webm')) return 'webm';

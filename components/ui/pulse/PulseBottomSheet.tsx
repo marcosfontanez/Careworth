@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useKeyboardBottomInset } from '@/hooks/useKeyboardBottomInset';
 import {
   pulseColors,
   pulseGradients,
@@ -51,6 +52,7 @@ export function PulseBottomSheet({
   composerSheet = false,
 }: Props) {
   const insets = useSafeAreaInsets();
+  const keyboardInset = useKeyboardBottomInset();
   const sheetMaxHeight = Math.round(WINDOW_HEIGHT * maxHeightRatio);
   const sheetMinHeight = composerSheet
     ? Math.min(sheetMaxHeight, Math.max(360, Math.round(WINDOW_HEIGHT * 0.48)))
@@ -72,8 +74,9 @@ export function PulseBottomSheet({
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Dismiss sheet">
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.keyboardWrap}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 8 : 0}
           pointerEvents="box-none"
         >
           <Pressable
@@ -83,7 +86,10 @@ export function PulseBottomSheet({
               {
                 maxHeight: sheetMaxHeight,
                 minHeight: sheetMinHeight,
-                paddingBottom: insets.bottom + pulseSpacing.md,
+                paddingBottom:
+                  insets.bottom +
+                  pulseSpacing.md +
+                  (Platform.OS === 'android' ? keyboardInset : 0),
               },
               style,
             ]}

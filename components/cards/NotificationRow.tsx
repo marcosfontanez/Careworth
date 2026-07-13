@@ -6,6 +6,10 @@ import { colors, spacing, typography, borderRadius } from '@/theme';
 import { timeAgo } from '@/utils/format';
 import { avatarThumb } from '@/lib/storage';
 import type { NotificationItem } from '@/types';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { isLightAppThemeKey, isPremiumPackThemeKey } from '@/theme/appThemes';
+import { usesSemanticThemeRecipes, getSoftCardStyle } from '@/theme/appThemeSemantics';
+import { AppThemedCardShell } from '@/components/theme/AppThemedCardShell';
 
 const typeConfig: Record<string, { name: string; color: string; bg: string; action?: string }> = {
   new_follower: { name: 'person-add', color: colors.primary.royal, bg: colors.primary.royal + '18', action: 'Follow Back' },
@@ -47,9 +51,14 @@ interface Props {
   onPress: () => void;
   /** Opens the actor's Pulse page; tap targets stay separate from the row's notification action. */
   onAvatarPress?: () => void;
+  themed?: boolean;
 }
 
-export function NotificationRow({ notification, onPress, onAvatarPress }: Props) {
+export function NotificationRow({ notification, onPress, onAvatarPress, themed = false }: Props) {
+  const { currentTheme: theme } = useAppTheme();
+  const recipeThemed = themed && usesSemanticThemeRecipes(theme.key);
+  const lightThemed = themed && isLightAppThemeKey(theme.key);
+  const premiumPackThemed = themed && isPremiumPackThemeKey(theme.key);
   const cfg = typeConfig[notification.type] ?? { name: 'notifications', color: colors.dark.textMuted, bg: colors.dark.card };
 
   const avatarBlock = (
@@ -57,7 +66,7 @@ export function NotificationRow({ notification, onPress, onAvatarPress }: Props)
       <BorderedAvatar
         size={46}
         avatarUrl={avatarThumb(notification.actor.avatarUrl, 48)}
-        ringColor={colors.dark.border}
+        ringColor={recipeThemed || lightThemed ? theme.border : colors.dark.border}
         pulseAvatarFrame={notification.actor.pulseAvatarFrame}
         ownerDisplayName={notification.actor.displayName}
       />
@@ -67,8 +76,22 @@ export function NotificationRow({ notification, onPress, onAvatarPress }: Props)
     </View>
   );
 
-  return (
-    <View style={[styles.row, !notification.read && styles.unread]}>
+  const surfaceThemed = recipeThemed || lightThemed;
+
+  const row = (
+    <View
+      style={[
+        styles.row,
+        surfaceThemed
+          ? {
+              backgroundColor: premiumPackThemed ? 'transparent' : theme.card,
+              borderBottomColor: theme.semantics.sectionDivider,
+            }
+          : null,
+        premiumPackThemed ? getSoftCardStyle(theme) : null,
+        !notification.read && (surfaceThemed ? { backgroundColor: premiumPackThemed ? theme.cardAlt : theme.selectedBackground } : styles.unread),
+      ]}
+    >
       {onAvatarPress ? (
         <TouchableOpacity
           onPress={onAvatarPress}
@@ -83,9 +106,13 @@ export function NotificationRow({ notification, onPress, onAvatarPress }: Props)
       )}
       <TouchableOpacity style={styles.bodyTouchable} onPress={onPress} activeOpacity={0.7}>
         <View style={styles.body}>
-          <Text style={styles.message} numberOfLines={3}>{notification.message}</Text>
+          <Text style={[styles.message, surfaceThemed ? { color: theme.text } : null]} numberOfLines={3}>
+            {notification.message}
+          </Text>
           <View style={styles.metaRow}>
-            <Text style={styles.time}>{timeAgo(notification.createdAt)}</Text>
+            <Text style={[styles.time, surfaceThemed ? { color: theme.textMuted } : null]}>
+              {timeAgo(notification.createdAt)}
+            </Text>
             {cfg.action && (
               <TouchableOpacity
                 style={[styles.actionBtn, { backgroundColor: cfg.bg, borderColor: cfg.color + '38' }]}
@@ -101,6 +128,16 @@ export function NotificationRow({ notification, onPress, onAvatarPress }: Props)
       </TouchableOpacity>
     </View>
   );
+
+  if (premiumPackThemed) {
+    return (
+      <AppThemedCardShell borderRadius={borderRadius.lg} style={{ marginHorizontal: spacing.sm, marginBottom: spacing.xs }}>
+        {row}
+      </AppThemedCardShell>
+    );
+  }
+
+  return row;
 }
 
 const styles = StyleSheet.create({

@@ -21,10 +21,20 @@ const LEGACY_SHOP_SLUG_TO_FRAME_SLUG: Record<string, string> = {
   'border_mothers_day_2026': 'mothers-day-2026-border',
   'border-fathers-day-2026': 'fathers-day-2026-border',
   'border_fathers_day_2026': 'fathers-day-2026-border',
+  'border-july-4th-2026-free': 'july-4th-2026-border',
+  'border_july_4th_2026_free': 'july-4th-2026-border',
   'border-juneteenth-2026-charity': 'juneteenth-2026-border',
   'border_juneteenth_2026_charity': 'juneteenth-2026-border',
+  'border-world-chocolate-day-2026-charity': 'world-chocolate-day-2026-border',
+  'border_world_chocolate_day_2026_charity': 'world-chocolate-day-2026-border',
   'border-emerald-renewal-may-2026': 'emerald-renewal-may-2026-border',
   'border_emerald_renewal_may_2026': 'emerald-renewal-may-2026-border',
+  'border-retro-80s-neon': 'retro-80s-neon-border',
+  'border_retro_80s_neon': 'retro-80s-neon-border',
+  'border-healthcare-horror-stories': 'healthcare-horror-stories-border',
+  'border_healthcare_horror_stories': 'healthcare-horror-stories-border',
+  'border-shark-week-2026': 'shark-week-2026-border',
+  'border_shark_week_2026': 'shark-week-2026-border',
 };
 
 export function resolveShopBorderFrameSlug(item: ShopItemRow): string | null {

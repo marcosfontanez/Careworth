@@ -19,6 +19,7 @@ import { useToast } from '@/components/ui/Toast';
 import { postsService } from '@/services/supabase';
 import { savedSoundsService } from '@/services/supabase/savedSounds';
 import { shareDownloadedRemoteUrl } from '@/lib/postMediaActions';
+import { openSoundDetailFromPost, openCreatorWithSound } from '@/lib/sound/soundNavigation';
 import type { Post } from '@/types';
 
 function soundLabel(post: Post): string {
@@ -94,11 +95,11 @@ export function FeedOriginalSound({ post, isSoundCellActive = true }: Props) {
   const openMenu = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const title = soundLabel(post);
-    const filmLabel = 'Film with this sound';
+    const filmLabel = 'Use this sound';
     const soundPageId = post.soundSourcePostId?.trim() || post.id;
 
     const runFilm = () => {
-      router.push(`/create/video?soundPostId=${encodeURIComponent(soundPageId)}`);
+      openCreatorWithSound(router, soundPageId, 'feed_menu', 'video');
     };
 
     const runDownload = async () => {
@@ -154,10 +155,12 @@ export function FeedOriginalSound({ post, isSoundCellActive = true }: Props) {
   return (
     <TouchableOpacity
       style={styles.wrap}
-      onPress={openMenu}
+      onPress={() => openSoundDetailFromPost(router, post, toast)}
+      onLongPress={openMenu}
+      delayLongPress={280}
       activeOpacity={0.85}
       accessibilityRole="button"
-      accessibilityLabel={`Sound: ${soundLabel(post)}. Opens actions.`}
+      accessibilityLabel={`Sound: ${soundLabel(post)}. Opens sound page. Long press for more.`}
     >
       <Animated.View style={[styles.discOuter, { transform: [{ rotate }] }]}>
         <View style={styles.discInner}>

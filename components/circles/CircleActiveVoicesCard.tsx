@@ -1,11 +1,12 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors } from '@/theme';
-import { circlePanelLayout } from '@/lib/circles/circlePanelLayout';
+import { CircleThemedPanel } from '@/components/circles/CircleThemedPanel';
+import { useCirclePanelTheme } from '@/lib/circles/circlePanelLayout';
 import type { CircleAccent } from '@/lib/circleAccents';
 import type { CircleTopHelper } from '@/lib/circleIdentity';
 import { formatCount } from '@/utils/format';
+import { useAppTheme } from '@/hooks/useAppTheme';
 
 type Props = {
   helpers: CircleTopHelper[];
@@ -15,13 +16,15 @@ type Props = {
 
 /** Real weekly Helpful leaders — hidden when empty or in anonymous rooms. */
 export function CircleActiveVoicesCard({ helpers, accent, onOpenProfile }: Props) {
+  const panel = useCirclePanelTheme();
+  const { currentTheme: theme } = useAppTheme();
   if (helpers.length === 0) return null;
 
   return (
-    <View style={[circlePanelLayout.panel, { borderColor: colors.dark.border }]}>
-      <View style={circlePanelLayout.headerRow}>
+    <CircleThemedPanel>
+      <View style={panel.headerRow}>
         <Ionicons name="heart-outline" size={16} color={accent.color} />
-        <Text style={circlePanelLayout.title}>Active voices this week</Text>
+        <Text style={panel.title}>Active voices this week</Text>
       </View>
       {helpers.map((h, idx) => (
         <TouchableOpacity
@@ -36,13 +39,13 @@ export function CircleActiveVoicesCard({ helpers, accent, onOpenProfile }: Props
           <View style={[styles.rank, { backgroundColor: `${accent.color}18` }]}>
             <Text style={[styles.rankText, { color: accent.color }]}>{idx + 1}</Text>
           </View>
-          <Text style={styles.name} numberOfLines={1}>
+          <Text style={[styles.name, { color: theme.text }]} numberOfLines={1}>
             {h.displayName}
           </Text>
-          <Text style={styles.meta}>{formatCount(h.helpfulCount)} helpful</Text>
+          <Text style={[styles.meta, { color: theme.textMuted }]}>{formatCount(h.helpfulCount)} helpful</Text>
         </TouchableOpacity>
       ))}
-    </View>
+    </CircleThemedPanel>
   );
 }
 
@@ -56,6 +59,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   rankText: { fontSize: 11, fontWeight: '800' },
-  name: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.dark.textSecondary },
-  meta: { fontSize: 12, color: colors.dark.textMuted, fontWeight: '600' },
+  name: { flex: 1, fontSize: 13, fontWeight: '600' },
+  meta: { fontSize: 12, fontWeight: '600' },
 });

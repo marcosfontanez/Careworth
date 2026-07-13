@@ -2,7 +2,9 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { borderRadius, colors } from '@/theme';
-import { circlePanelLayout } from '@/lib/circles/circlePanelLayout';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { CircleThemedPanel } from '@/components/circles/CircleThemedPanel';
+import { useCirclePanelTheme } from '@/lib/circles/circlePanelLayout';
 import type { CircleAccent } from '@/lib/circleAccents';
 import type { CircleWeeklyPrompt } from '@/lib/circleWeeklyPrompts';
 
@@ -14,8 +16,10 @@ type Props = {
 };
 
 export function CircleWeeklyPromptCard({ prompt, accent, onPress, onDismiss }: Props) {
+  const panel = useCirclePanelTheme();
+  const { currentTheme: theme } = useAppTheme();
   return (
-    <View style={[circlePanelLayout.panel, { borderColor: `${accent.color}44` }]}>
+    <CircleThemedPanel borderColor={`${accent.color}44`}>
       <View style={styles.top}>
         <View style={[styles.badge, { backgroundColor: `${accent.color}22` }]}>
           <Ionicons name="sparkles-outline" size={14} color={accent.color} />
@@ -23,14 +27,14 @@ export function CircleWeeklyPromptCard({ prompt, accent, onPress, onDismiss }: P
         </View>
         {onDismiss ? (
           <TouchableOpacity onPress={onDismiss} hitSlop={8} accessibilityLabel="Dismiss prompt">
-            <Ionicons name="close" size={18} color={colors.dark.textMuted} />
+            <Ionicons name="close" size={18} color={theme.textMuted} />
           </TouchableOpacity>
         ) : null}
       </View>
-      <Text style={styles.title} numberOfLines={2}>
+      <Text style={[panel.title, { color: theme.text }]} numberOfLines={2}>
         {prompt.title}
       </Text>
-      <Text style={circlePanelLayout.body} numberOfLines={3}>
+      <Text style={panel.body} numberOfLines={3}>
         {prompt.body}
       </Text>
       <TouchableOpacity
@@ -38,10 +42,14 @@ export function CircleWeeklyPromptCard({ prompt, accent, onPress, onDismiss }: P
         activeOpacity={0.85}
         style={[styles.cta, { backgroundColor: accent.color }]}
       >
-        <Text style={styles.ctaText}>{prompt.cta}</Text>
-        <Ionicons name="arrow-forward" size={16} color="#FFF" />
+        <Text style={styles.ctaText} numberOfLines={2} ellipsizeMode="tail">
+          {prompt.cta}
+        </Text>
+        <View style={styles.ctaArrow}>
+          <Ionicons name="arrow-forward" size={16} color="#FFF" />
+        </View>
       </TouchableOpacity>
-    </View>
+    </CircleThemedPanel>
   );
 }
 
@@ -60,11 +68,26 @@ const styles = StyleSheet.create({
   cta: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
     paddingVertical: 11,
+    paddingHorizontal: 14,
     borderRadius: borderRadius.button,
     marginTop: 12,
+    minHeight: 44,
   },
-  ctaText: { color: '#FFF', fontWeight: '700', fontSize: 14 },
+  ctaText: {
+    flex: 1,
+    flexShrink: 1,
+    minWidth: 0,
+    color: '#FFF',
+    fontWeight: '700',
+    fontSize: 14,
+    lineHeight: 18,
+  },
+  ctaArrow: {
+    width: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 6,
+    flexShrink: 0,
+  },
 });

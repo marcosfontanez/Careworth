@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { openPulsePage } from '@/lib/navigation/pulsePageRoutes';
@@ -13,6 +13,7 @@ import { LiveStatusChips } from '@/components/live/studio/LiveStatusChips';
 import { LiveStudioHeader } from '@/components/live/studio/LiveStudioHeader';
 import { LiveModPanel } from '@/components/live/studio/LiveModPanel';
 import { LivePollPanel } from '@/components/live/studio/LivePollPanel';
+import { PollWidget } from '@/components/live/PollWidget';
 import { QuickActionGrid, type QuickAction } from '@/components/live/studio/QuickActionGrid';
 import { StreamManagerPanelShell } from '@/components/live/studio/StreamManagerPanelShell';
 import { LiveQnaHostPanel } from '@/components/live/studio/LiveQnaHostPanel';
@@ -196,42 +197,65 @@ export function StreamManagerPanel({
   }, [visible, initialTab]);
 
   const meta = TAB_META[tab];
+  const compactTop = tab === 'chat' || tab === 'actions';
+  const panelFills = tab === 'chat' || tab === 'actions' || tab === 'settings';
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
+      <KeyboardAvoidingView
+        style={styles.keyboardRoot}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
       <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom + 8 }]}>
         <LinearGradient colors={[...liveStudioTheme.screenGradient]} style={StyleSheet.absoluteFill} />
 
         <LiveStudioHeader streamTitle={streamTitle} onClose={onClose} />
 
         <View style={styles.mainColumn}>
-          <View style={styles.topSection}>
-            <LivePreviewCard
-              brbMode={brbMode}
-              sceneMode={sceneMode}
-              previewMode={previewMode}
-              pollQuestion={pollQuestion}
-              onResumeBrb={onResumeBrb}
-            >
-              {preview}
-            </LivePreviewCard>
+          <View style={[styles.topSection, compactTop && styles.topSectionCompact]}>
+            {!compactTop ? (
+              <LivePreviewCard
+                brbMode={brbMode}
+                sceneMode={sceneMode}
+                previewMode={previewMode}
+                pollQuestion={pollQuestion}
+                onResumeBrb={onResumeBrb}
+              >
+                {preview}
+              </LivePreviewCard>
+            ) : null}
 
-            <LiveStatusChips
-              sessionTimer={sessionTimer}
-              viewerCountLabel={viewerCountLabel}
-              micMuted={micMuted}
-              sceneMode={sceneMode}
-            />
+            {!compactTop ? (
+              <LiveStatusChips
+                sessionTimer={sessionTimer}
+                viewerCountLabel={viewerCountLabel}
+                micMuted={micMuted}
+                sceneMode={sceneMode}
+              />
+            ) : null}
 
             <LiveManagerTabs activeTab={tab} onTabChange={setTab} />
           </View>
+
+          {activePoll?.isActive && tab !== 'polls' ? (
+            <View style={styles.activePollBanner}>
+              <PollWidget
+                poll={activePoll}
+                onVote={onPollVote}
+                hasVoted={hasVotedPoll}
+                votedOptionId={votedOptionId}
+                votingDisabled={pollVoting}
+                compact
+              />
+            </View>
+          ) : null}
 
           <View style={styles.panelArea}>
             <StreamManagerPanelShell
               title={meta.title}
               subtitle={meta.subtitle}
               icon={meta.icon}
-              fill={tab === 'chat'}
+              fill={panelFills}
             >
               {tab === 'chat' ? (
                 <LiveChatPanel
@@ -253,10 +277,14 @@ export function StreamManagerPanel({
                   chatSending={chatSending}
                   fillAvailable
                 />
-              ) : null}
-
-              {tab !== 'chat' ? (
-                <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.panelScroll}>
+              ) : (
+                <ScrollView
+                  style={styles.panelScrollView}
+                  contentContainerStyle={styles.panelScroll}
+                  showsVerticalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                  nestedScrollEnabled
+                >
                   {tab === 'actions' ? <QuickActionGrid actions={quickActions} /> : null}
                   {tab === 'polls' ? (
                     <LivePollPanel
@@ -327,21 +355,26 @@ export function StreamManagerPanel({
                     </>
                   ) : null}
                 </ScrollView>
-              ) : null}
+              )}
             </StreamManagerPanelShell>
           </View>
         </View>
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  keyboardRoot: { flex: 1 },
   root: { flex: 1 },
-  mainColumn: { flex: 1, paddingHorizontal: 14, paddingBottom: 8 },
+  mainColumn: { flex: 1, paddingHorizontal: 14, paddingBottom: 8, minHeight: 0 },
   topSection: { flexShrink: 0 },
+  topSectionCompact: { marginBottom: 4 },
   panelArea: { flex: 1, minHeight: 0 },
-  panelScroll: { paddingBottom: 16 },
+  panelScrollView: { flex: 1, minHeight: 0 },
+  panelScroll: { paddingBottom: 24, flexGrow: 1 },
+  activePollBanner: { marginBottom: 8 },
 });
 
 /** @deprecated import from QuickActionGrid */

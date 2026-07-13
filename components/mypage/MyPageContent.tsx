@@ -6,9 +6,9 @@
  * sit on {@link MyPulseGlassPanel} frosted glass for consistency with Creator Hub / Shop.
  *
  * Layout (top → bottom):
- *   1. Owner: search + notifications / menu (below search, not on banner)
- *   2. Banner + floating back (visitors only — no menu on banner)
- *   3. Profile Header (avatar, name, handle, neon tags, Today's Pulse intro line)
+ *   1. Owner: search bar above banner; notifications + menu on banner top-right
+ *   2. Banner + floating back (visitors only — menu on banner top-right)
+ *   3. Profile Header — banner-bottom name/handle; avatar row with neon tags + intro
  *   3. PulseStatsRow — three boxed cards (Followers · Following · Pulse Score)
  *   4. Visitor actions (Follow / Message / Share) — visitors only
  *   5. Current Vibe music player (owners can hide via Customize)
@@ -17,23 +17,23 @@
  *   8. Media Hub (videos / favorites / photos strip)
  *   9. Pulse Snapshot — owner-only private insights (last section)
  */
-import React, { useMemo, useCallback, useRef } from 'react';
+import React, { useMemo, useCallback, useRef, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  ImageBackground,
   Alert,
   ActionSheetIOS,
   Platform,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   Pressable,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import {
   colors,
   borderRadius,
@@ -76,18 +76,68 @@ import type { ProfileContentBlockState } from '@/utils/mypagePosts';
 import { MyPulseGlassPanel } from '@/components/mypage/MyPulseGlassPanel';
 import { PulsePhotoViewerProvider } from '@/contexts/PulsePhotoViewerContext';
 import { useToast } from '@/components/ui/Toast';
+import { useScrollInteractionGate } from '@/hooks/useScrollInteractionGate';
+import { useOwnerEquippedBannerKey } from '@/hooks/useOwnerEquippedBannerKey';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { useMyPulseSurfaceTheme, ProfileRenderThemeProvider } from '@/contexts/ProfileRenderThemeContext';
+import { getAppThemeByKey, isLightAppThemeKey, resolveAppThemeKey, type AppTheme, type FreeAppThemeKey } from '@/theme/appThemes';
+import { resolveProfileRenderThemeKey } from '@/lib/profileRenderTheme';
+import { resolveProfileBanner } from '@/lib/customization/profileBanners';
+import { resolveProfileAvatarFrame } from '@/lib/customization/premiumPackBorders';
+import { ProfileBannerRenderer } from '@/components/mypage/themePacks/ProfileBannerRenderer';
+import {
+  resolvePulseRingRaster,
+  rasterRingOuterBoxSide,
+} from '@/lib/pulseRingRasterAssets';
+import {
+  isSharkWeekFrameSlug,
+  sharkWeekAvatarPlacement,
+  sharkWeekOuterBoxFromPhoto,
+} from '@/lib/borders/sharkWeekConfig';
+import type { PulseAvatarRingStyle } from '@/components/profile/AvatarBuilder';
 
 /**
  * Compact hero avatar for My Pulse. Deliberately smaller than tab profile so
- * it can sit high on the banner and leave horizontal room for the name /
- * handle / neon pill column to its right (mock-accurate layout).
+ * it can sit high on the banner and leave horizontal room for neon tags /
+ * intro to its right (mock-accurate layout).
  */
 const MY_PULSE_AVATAR_SIZE = 88;
+/**
+ * Raster ring PNGs are square with transparent padding; reclaim a slice of that
+ * dead space for the tag/intro column without overlapping the visible ring art.
+ */
+const PROFILE_AVATAR_RING_LAYOUT_OVERLAP = 24;
+/** How far the avatar row overlaps the banner bottom — info column offsets by this. */
+const PROFILE_ROW_BANNER_OVERLAP = 56;
+
+/** Matches {@link AvatarDisplay} outer box — layout only, no caption band. */
+function myPulseAvatarOuterBox(
+  size: number,
+  pulseFrame: PulseAvatarRingStyle | null | undefined,
+): number {
+  if (isSharkWeekFrameSlug(pulseFrame?.slug)) {
+    return sharkWeekOuterBoxFromPhoto(size);
+  }
+  const { source, innerOpeningFrac } = resolvePulseRingRaster(pulseFrame ?? null);
+  const useRasterRing = source != null;
+  const outerPadLegacy = pulseFrame ? 8 : 6;
+  return useRasterRing
+    ? rasterRingOuterBoxSide(size, innerOpeningFrac)
+    : size + outerPadLegacy;
+}
+/** Pause header border FX once the avatar band scrolls mostly off-screen. */
+const MY_PULSE_HEADER_MOTION_CUTOFF = MY_PULSE_AVATAR_SIZE + 168;
 
 const MY_PULSE_PANEL = {
   padding: rhythm.myPulsePanelPadding,
   blurIntensity: rhythm.myPulsePanelBlur,
+  themed: true,
 } as const;
+
+/** Native blur is costly on Android and while the page is scrolling. */
+function myPulsePanelBlurEnabled(isScrolling: boolean): boolean {
+  return Platform.OS === 'ios' && !isScrolling;
+}
 
 export type MyPageContentProps = {
   user: UserProfile;
@@ -125,9 +175,51 @@ export type MyPageContentProps = {
   blockRelationship?: ProfileContentBlockState;
   /** Owner: block a Pulse Board commenter by user id. */
   onBlockBoardUser?: (userId: string) => void | Promise<void>;
+  /** Optional explicit public profile theme override (visitor rendering). */
+  profileThemeKey?: FreeAppThemeKey;
+  /** Pre-resolved theme object for profile surfaces (optional). */
+  renderTheme?: AppTheme;
 };
 
-export function MyPageContent({
+export function MyPageContent(props: MyPageContentProps) {
+  const { selectedThemeKey, staffPreviewThemeKey, profilePremiumThemeKey, currentTheme } =
+    useAppTheme();
+  const surfaceTheme = useMemo(() => {
+    if (props.renderTheme) return props.renderTheme;
+    if (props.isOwner) {
+      if (staffPreviewThemeKey) return getAppThemeByKey(staffPreviewThemeKey);
+      // Owner My Pulse must follow the equipped app theme store — profile rows can lag
+      // (free profile_theme_key + premium app equip) after logout/login.
+      if (profilePremiumThemeKey) return getAppThemeByKey(profilePremiumThemeKey);
+      return currentTheme;
+    }
+    const key = props.profileThemeKey
+      ? resolveAppThemeKey(props.profileThemeKey)
+      : resolveProfileRenderThemeKey(props.user, {
+          isOwner: false,
+          viewerSelectedThemeKey: selectedThemeKey,
+          staffPreviewThemeKey: null,
+        });
+    return getAppThemeByKey(key);
+  }, [
+    props.renderTheme,
+    props.profileThemeKey,
+    props.user,
+    props.isOwner,
+    selectedThemeKey,
+    staffPreviewThemeKey,
+    profilePremiumThemeKey,
+    currentTheme,
+  ]);
+
+  return (
+    <ProfileRenderThemeProvider theme={surfaceTheme}>
+      <MyPageContentInner {...props} />
+    </ProfileRenderThemeProvider>
+  );
+}
+
+function MyPageContentInner({
   user,
   profileUpdates,
   userPosts,
@@ -150,6 +242,9 @@ export function MyPageContent({
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
+  const { staffPreview } = useAppTheme();
+  const equippedBannerKey = useOwnerEquippedBannerKey(isOwner, user.selectedBannerKey);
+  const theme = useMyPulseSurfaceTheme();
   // Only query unread notifications for owners — visitors shouldn't trigger
   // a server round-trip when visiting another user's Pulse page.
   const { data: unreadCountRaw } = useUnreadCount();
@@ -227,7 +322,49 @@ export function MyPageContent({
     () => buildNeonPillTags({ identityTags: user.identityTags }),
     [user.identityTags],
   );
-  const hasBanner = Boolean(user.bannerUrl?.trim());
+  const bannerResolution = useMemo(
+    () =>
+      resolveProfileBanner({
+        bannerUrl: user.bannerUrl,
+        equippedBannerKey,
+        staffPreview: isOwner ? staffPreview : null,
+        isOwner,
+      }),
+    [user.bannerUrl, equippedBannerKey, isOwner, staffPreview],
+  );
+  const previewAvatarFrame = useMemo(
+    () =>
+      resolveProfileAvatarFrame({
+        equippedFrame: user.pulseAvatarFrame,
+        staffPreview: isOwner ? staffPreview : null,
+        isOwner,
+      }),
+    [user.pulseAvatarFrame, isOwner, staffPreview],
+  );
+  const displayPulseFrame = pulseFrameFromUser(previewAvatarFrame);
+  const avatarOuterBox = useMemo(
+    () => myPulseAvatarOuterBox(MY_PULSE_AVATAR_SIZE, displayPulseFrame),
+    [displayPulseFrame],
+  );
+  const avatarRingInset = (avatarOuterBox - MY_PULSE_AVATAR_SIZE) / 2;
+  const sharkWeekProfileBorder = isSharkWeekFrameSlug(displayPulseFrame?.slug);
+  const sharkWeekAvatar = useMemo(
+    () => (sharkWeekProfileBorder ? sharkWeekAvatarPlacement(avatarOuterBox) : null),
+    [avatarOuterBox, sharkWeekProfileBorder],
+  );
+  /** Shark Week wave fins extend past the box — cap the profile-header pull-left. */
+  const avatarStackMargins = useMemo(() => {
+    if (!sharkWeekProfileBorder) {
+      return {
+        marginLeft: -avatarRingInset,
+        marginRight: -Math.min(PROFILE_AVATAR_RING_LAYOUT_OVERLAP, avatarRingInset),
+      };
+    }
+    return {
+      marginLeft: -Math.min(avatarRingInset, 14) + 14,
+      marginRight: -Math.min(PROFILE_AVATAR_RING_LAYOUT_OVERLAP, avatarRingInset),
+    };
+  }, [avatarRingInset, sharkWeekProfileBorder]);
 
   const openPageMenu = useCallback(() => {
     const share = () => shareProfile(user.id, user.displayName);
@@ -325,6 +462,21 @@ export function MyPageContent({
   const bodyScrollY = useRef(0);
   const pulseBoardRelativeY = useRef(0);
   const mediaHubRelativeY = useRef(0);
+  const { isScrolling, scrollHandlers } = useScrollInteractionGate();
+  const [headerVisible, setHeaderVisible] = useState(true);
+  const panelBlurEnabled = myPulsePanelBlurEnabled(isScrolling);
+
+  const myPulseScrollHandlers = useMemo(
+    () => ({
+      ...scrollHandlers,
+      onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+        const y = e.nativeEvent.contentOffset.y;
+        const nextVisible = y < MY_PULSE_HEADER_MOTION_CUTOFF;
+        setHeaderVisible((prev) => (prev === nextVisible ? prev : nextVisible));
+      },
+    }),
+    [scrollHandlers],
+  );
 
   const scrollToTodaysPulse = useCallback(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: true });
@@ -355,12 +507,15 @@ export function MyPageContent({
 
   return (
     <PulsePhotoViewerProvider creator={photoViewerCreator}>
-    <PVPageBackground style={styles.screen}>
+    <PVPageBackground themed style={styles.screen}>
       <ScrollView
         ref={scrollRef}
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
+        nestedScrollEnabled
+        removeClippedSubviews={Platform.OS === 'android'}
         contentContainerStyle={{ paddingBottom: tabBarScrollPaddingBottom(insets.bottom) }}
+        {...myPulseScrollHandlers}
       >
         {isOwner ? (
           <View
@@ -370,78 +525,51 @@ export function MyPageContent({
               paddingBottom: spacing.sm,
             }}
           >
-            <MyPulseGlassPanel padding={spacing.sm + 2} blurIntensity={38} cornerRadius={borderRadius.xl + 4}>
+            <MyPulseGlassPanel
+              padding={spacing.sm + 2}
+              blurIntensity={38}
+              blurEnabled={panelBlurEnabled}
+              cornerRadius={borderRadius.xl + 4}
+            >
               <PVSearchBarTrigger
                 placeholder="Search creators, circles, tags, sounds…"
                 accessibilityLabel="Open search to find creators and follow"
                 onPress={() => router.push('/search')}
+                themed
               />
             </MyPulseGlassPanel>
           </View>
         ) : null}
-        {/* Banner: visitors get back only — actions live in the row below stats */}
+        {/* Banner: owner actions top-right; visitors get back + menu */}
         <View style={styles.coverWrap}>
-          {hasBanner ? (
-            <ImageBackground
-              source={{ uri: user.bannerUrl!.trim() }}
-              style={styles.coverImg}
-              imageStyle={styles.coverImgStyle}
-            >
-              <LinearGradient
-                colors={[
-                  'rgba(6,14,26,0.35)',
-                  'rgba(6,14,26,0.55)',
-                  'rgba(6,14,26,0.82)',
-                ]}
-                pointerEvents="none"
-                style={StyleSheet.absoluteFill}
-              />
-              <BannerChrome
-                topInset={insets.top}
-                showBack={showVisitorBack}
-                onBack={goBack}
-                onMenu={openPageMenu}
-                onNotifications={isOwner ? goToNotifications : undefined}
-                unreadCount={unreadCount}
-              />
-            </ImageBackground>
-          ) : (
-            <LinearGradient
-              colors={[
-                colors.dark.bg,
-                colors.dark.cardAlt,
-                `${colors.primary.teal}22`,
-              ]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.coverImg}
-            >
-              <LinearGradient
-                colors={[
-                  'rgba(6,14,26,0.25)',
-                  'rgba(6,14,26,0.5)',
-                  'rgba(6,14,26,0.78)',
-                ]}
-                pointerEvents="none"
-                style={StyleSheet.absoluteFill}
-              />
-              <BannerChrome
-                topInset={insets.top}
-                showBack={showVisitorBack}
-                onBack={goBack}
-                onMenu={openPageMenu}
-                onNotifications={isOwner ? goToNotifications : undefined}
-                unreadCount={unreadCount}
-              />
-            </LinearGradient>
-          )}
+          <ProfileBannerRenderer
+            resolution={bannerResolution}
+            theme={theme}
+            style={styles.coverImg}
+            imageStyle={styles.coverImgStyle}
+          >
+            <BannerChrome
+              topInset={insets.top}
+              showBack={showVisitorBack}
+              actionsTop={isOwner ? spacing.sm : insets.top + spacing.sm}
+              onBack={goBack}
+              onMenu={openPageMenu}
+              onNotifications={isOwner ? goToNotifications : undefined}
+              unreadCount={unreadCount}
+            />
+          </ProfileBannerRenderer>
         </View>
 
-        {/* Avatar left + bio column */}
+        {/* Avatar left + tags / intro column */}
         <View
           style={[styles.profileRow, { paddingHorizontal: layout.screenPadding }]}
         >
-          <View style={styles.avatarStack}>
+          <View
+            style={[
+              styles.avatarStack,
+              avatarStackMargins,
+            ]}
+          >
             {isOwner ? (
               <Pressable
                 onPress={() => router.push('/my-pulse-appearance' as any)}
@@ -451,23 +579,51 @@ export function MyPageContent({
                 accessibilityRole="button"
                 accessibilityHint="Customize your My Pulse look. Long press to jump to Pulse Shop borders."
               >
-                <View style={styles.avatarInner}>
+                <View
+                  style={[
+                    styles.avatarInner,
+                    { width: avatarOuterBox, height: avatarOuterBox },
+                  ]}
+                >
                   <AvatarDisplay
                     size={MY_PULSE_AVATAR_SIZE}
                     avatarUrl={user.avatarUrl}
                     prioritizeRemoteAvatar
                     showEdit={false}
                     ringColor={colors.primary.teal}
-                    pulseFrame={pulseFrameFromUser(user.pulseAvatarFrame)}
+                    pulseFrame={displayPulseFrame}
                     showOnlineDot={isOwner}
+                    motionPriority="profile-header"
+                    isScrolling={isScrolling}
+                    headerVisible={headerVisible}
+                    pauseMotion={!headerVisible}
+                    debugInstanceId={user.id}
                   />
-                  <View style={styles.cameraFab}>
+                  <View
+                    style={[
+                      styles.cameraFab,
+                      sharkWeekAvatar
+                        ? {
+                            bottom: avatarOuterBox - sharkWeekAvatar.top - sharkWeekAvatar.size + 2,
+                            right: avatarOuterBox - sharkWeekAvatar.left - sharkWeekAvatar.size + 2,
+                          }
+                        : {
+                            bottom: avatarRingInset + 2,
+                            right: avatarRingInset + 2,
+                          },
+                    ]}
+                  >
                     <Ionicons name="camera" size={15} color="#FFF" />
                   </View>
                 </View>
               </Pressable>
             ) : (
-              <View style={styles.avatarInner}>
+              <View
+                style={[
+                  styles.avatarInner,
+                  { width: avatarOuterBox, height: avatarOuterBox },
+                ]}
+              >
                 <AvatarDisplay
                   size={MY_PULSE_AVATAR_SIZE}
                   avatarUrl={user.avatarUrl}
@@ -476,6 +632,11 @@ export function MyPageContent({
                   ringColor={colors.primary.teal}
                   pulseFrame={pulseFrameFromUser(user.pulseAvatarFrame)}
                   showOnlineDot={false}
+                  motionPriority="profile-header"
+                  isScrolling={isScrolling}
+                  headerVisible={headerVisible}
+                  pauseMotion={!headerVisible}
+                  debugInstanceId={user.id}
                 />
                 {onToggleFollow ? (
                   <TouchableOpacity
@@ -503,26 +664,31 @@ export function MyPageContent({
           </View>
 
           <View style={styles.infoCol}>
-            <View style={styles.nameRow}>
-              <Text style={styles.displayName} numberOfLines={1}>
-                {user.displayName}
+            <View style={styles.identityHeaderRow}>
+              <View style={styles.nameRow}>
+                <Text style={styles.displayName} numberOfLines={1}>
+                  {user.displayName}
+                </Text>
+                {user.isVerified ? (
+                  <Ionicons name="checkmark-circle" size={18} color={colors.primary.royal} />
+                ) : null}
+              </View>
+              <Text style={styles.handleInline} numberOfLines={1}>
+                {profileHandleDisplay(user)}
               </Text>
-              {user.isVerified ? (
-                <Ionicons
-                  name="checkmark-circle"
-                  size={18}
-                  color={colors.primary.royal}
-                />
-              ) : null}
             </View>
-            <Text style={styles.handleInline} numberOfLines={1}>
-              {profileHandleDisplay(user)}
-            </Text>
-            <ProfileNeonPills tags={neonPillTags} />
+            <ProfileNeonPills tags={neonPillTags} style={styles.infoPillsRow} />
+            {!isOwner ? (
+              <View style={styles.publicThemeChip}>
+                <Ionicons name="color-palette-outline" size={12} color="rgba(255,255,255,0.85)" />
+                <Text style={styles.publicThemeChipText}>Theme · {theme.name}</Text>
+              </View>
+            ) : null}
             <MyPulseIntroLine
               user={user}
               isOwner={isOwner}
               contentVisible={visitorContentVisible}
+              alignRight
             />
           </View>
         </View>
@@ -531,6 +697,7 @@ export function MyPageContent({
         <View style={{ paddingHorizontal: layout.screenPadding }}>
           <MyPulseGlassPanel
             {...MY_PULSE_PANEL}
+            blurEnabled={panelBlurEnabled}
             overflowVisible
             style={{ marginBottom: rhythm.sectionGap }}
           >
@@ -545,6 +712,7 @@ export function MyPageContent({
               initialHistoryOpen={visitorContentVisible && initialOpenPulseHistory}
               highlightShareTier={highlightShareTier}
               pulseHistoryEnabled={visitorContentVisible}
+              themed
               onPressFollowers={() =>
                 router.push(`/followers?userId=${user.id}&tab=followers`)
               }
@@ -557,7 +725,7 @@ export function MyPageContent({
 
         {!isOwner ? (
           <View style={{ paddingHorizontal: layout.screenPadding, marginTop: rhythm.sectionGap }}>
-            <MyPulseGlassPanel {...MY_PULSE_PANEL}>
+            <MyPulseGlassPanel {...MY_PULSE_PANEL} blurEnabled={panelBlurEnabled}>
               <View style={styles.visitorActions}>
                 <TouchableOpacity
                   style={[
@@ -660,12 +828,13 @@ export function MyPageContent({
           }}
         >
           {visitorContentVisible && !(isOwner && user.hidePulseMusicPlayerOnMyPage) ? (
-            <MyPulseGlassPanel {...MY_PULSE_PANEL}>
+            <MyPulseGlassPanel {...MY_PULSE_PANEL} blurEnabled={panelBlurEnabled}>
               <FeaturedSoundCard
                 user={user}
                 accent={pulseverse.electric}
                 profileViewAutoplay
                 alwaysShow={isOwner}
+                motionPaused={isScrolling}
                 onCustomize={
                   isOwner
                     ? () => router.push('/my-pulse-appearance?section=sound' as any)
@@ -674,7 +843,7 @@ export function MyPageContent({
               />
             </MyPulseGlassPanel>
           ) : !isOwner && !visitorContentVisible ? (
-            <MyPulseGlassPanel {...MY_PULSE_PANEL}>
+            <MyPulseGlassPanel {...MY_PULSE_PANEL} blurEnabled={panelBlurEnabled}>
               <ProfileContentLockedNotice
                 title="Current Vibe is private"
                 body="This creator keeps their profile music private."
@@ -688,7 +857,7 @@ export function MyPageContent({
                 pulseBoardRelativeY.current = e.nativeEvent.layout.y;
               }}
             >
-            <MyPulseGlassPanel {...MY_PULSE_PANEL}>
+            <MyPulseGlassPanel {...MY_PULSE_PANEL} blurEnabled={panelBlurEnabled}>
               <PulseBoardSection
                 profileOwnerId={user.id}
                 profileOwnerDisplayName={user.displayName}
@@ -696,13 +865,14 @@ export function MyPageContent({
                 contentLocked={!isOwner && !pulseBoardVisibleToVisitor}
                 boardEnabled={isPulseBoardEnabled(user)}
                 blockRelationship={pulseBoardBlockRelationship}
-                onBlockUser={isOwner ? onBlockBoardUser : undefined}
+                onBlockBoardUser={isOwner ? onBlockBoardUser : undefined}
+                motionPaused={isScrolling}
               />
             </MyPulseGlassPanel>
             </View>
           ) : null}
 
-          <MyPulseGlassPanel {...MY_PULSE_PANEL}>
+          <MyPulseGlassPanel {...MY_PULSE_PANEL} blurEnabled={panelBlurEnabled}>
             <MyPulseSection
               updates={pulseUpdatesForVisitor}
               userId={user.id}
@@ -717,7 +887,7 @@ export function MyPageContent({
               mediaHubRelativeY.current = e.nativeEvent.layout.y;
             }}
           >
-          <MyPulseGlassPanel {...MY_PULSE_PANEL}>
+          <MyPulseGlassPanel {...MY_PULSE_PANEL} blurEnabled={panelBlurEnabled}>
             <MediaHubSection
               userId={user.id}
               userPosts={postsVisibleOnProfile}
@@ -729,7 +899,7 @@ export function MyPageContent({
           </View>
 
           {isOwner ? (
-            <MyPulseGlassPanel {...MY_PULSE_PANEL}>
+            <MyPulseGlassPanel {...MY_PULSE_PANEL} blurEnabled={panelBlurEnabled}>
               <PulseWeeklyRecapCard
                 user={user}
                 profileUpdates={profileUpdates}
@@ -793,6 +963,7 @@ const profileLockedStyles = StyleSheet.create({
 function BannerChrome({
   topInset,
   showBack,
+  actionsTop,
   onBack,
   onMenu,
   onNotifications,
@@ -801,16 +972,18 @@ function BannerChrome({
 }: {
   topInset: number;
   showBack: boolean;
+  /** Vertical offset for bell + menu from the top edge of the banner image. */
+  actionsTop: number;
   onBack: () => void;
   onMenu: () => void;
   onNotifications?: () => void;
   unreadCount?: number;
-  /** When false, menu + bell stay off the banner (owner actions live under search). */
   showHeaderActions?: boolean;
 }) {
   const hasBell = showHeaderActions && !!onNotifications;
   const showMenu = showHeaderActions;
   const badgeLabel = unreadCount > 99 ? '99+' : String(unreadCount);
+  const backTop = topInset + spacing.sm;
 
   return (
     <View style={styles.bannerChrome} pointerEvents="box-none">
@@ -819,7 +992,7 @@ function BannerChrome({
           style={[
             styles.bannerIconBtn,
             styles.bannerFloat,
-            { top: topInset + 8, left: 8 },
+            { top: backTop, left: spacing.sm },
           ]}
           onPress={onBack}
           accessibilityLabel="Back"
@@ -833,7 +1006,7 @@ function BannerChrome({
           style={[
             styles.bannerIconBtn,
             styles.bannerFloat,
-            { top: topInset + 8, right: 52 },
+            { top: actionsTop, right: 52 },
           ]}
           onPress={onNotifications}
           activeOpacity={0.75}
@@ -858,7 +1031,7 @@ function BannerChrome({
           style={[
             styles.bannerIconBtn,
             styles.bannerFloat,
-            { top: topInset + 8, right: 8 },
+            { top: actionsTop, right: spacing.sm },
           ]}
           onPress={onMenu}
           accessibilityLabel="More options"
@@ -973,29 +1146,38 @@ const styles = StyleSheet.create({
     color: colors.dark.text,
     letterSpacing: 0.2,
   },
+  /** Name + handle — right side, below banner, clear of avatar overlap. */
+  identityHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'flex-end',
+    alignSelf: 'stretch',
+    flexWrap: 'wrap',
+    columnGap: spacing.sm,
+    rowGap: 2,
+    marginBottom: spacing.xs,
+  },
   /**
-   * Avatar + info column row. Pulled up hard so the avatar sits on top of
-   * the banner and the info column starts aligned with the avatar's TOP,
-   * not its center — mirrors the mock.
+   * Avatar + meta row. Avatar overlaps the banner; identity/tags/intro sit on the right
+   * with a top inset so their block starts at the banner bottom.
    */
   profileRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: spacing.md,
-    marginTop: -56,
+    gap: spacing.xs,
+    marginTop: -PROFILE_ROW_BANNER_OVERLAP,
     marginBottom: rhythm.sectionGap,
   },
-  /** Column: avatar + optional bell under portrait (visitor). */
+  /** Column: avatar + optional follow FAB (visitor). */
   avatarStack: {
-    alignItems: 'center',
+    alignItems: 'flex-start',
     overflow: 'visible',
+    zIndex: 2,
   },
-  avatarInner: { position: 'relative' },
+  avatarInner: { position: 'relative', overflow: 'visible' },
   avatarPressable: { alignSelf: 'flex-start' },
   cameraFab: {
     position: 'absolute',
-    bottom: 2,
-    right: 2,
     width: 28,
     height: 28,
     borderRadius: 14,
@@ -1004,6 +1186,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 2,
     borderColor: colors.dark.bg,
+    zIndex: 8,
   },
   /**
    * Visitor-only follow/unfollow FAB pinned to the bottom-center of the
@@ -1032,11 +1215,18 @@ const styles = StyleSheet.create({
     // Muted teal when already following — still tappable to unfollow.
     backgroundColor: 'rgba(20,184,166,0.55)',
   },
-  /** Starts at the avatar's TOP — name aligns with the top of the photo */
+  /** Tags + intro — right-justified, top aligned to banner bottom (below handle). */
   infoCol: {
     flex: 1,
     minWidth: 0,
-    paddingTop: 6,
+    marginTop: PROFILE_ROW_BANNER_OVERLAP + spacing.xs,
+    alignItems: 'flex-end',
+    zIndex: 1,
+  },
+  infoPillsRow: {
+    alignSelf: 'stretch',
+    justifyContent: 'flex-end',
+    marginTop: 0,
   },
   nameRow: {
     flexDirection: 'row',
@@ -1050,6 +1240,18 @@ const styles = StyleSheet.create({
     color: colors.dark.text,
     flexShrink: 1,
   },
+  displayNameOnBanner: {
+    color: '#FFFFFF',
+    textShadowColor: 'rgba(0,0,0,0.72)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 8,
+  },
+  verifiedOnBanner: {
+    shadowColor: '#000',
+    shadowOpacity: 0.45,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+  },
   /** Handle sits right under the name — mirrors Instagram/TikTok stacking */
   handleInline: {
     fontSize: 13,
@@ -1057,6 +1259,31 @@ const styles = StyleSheet.create({
     color: colors.primary.teal,
     marginTop: 2,
     letterSpacing: 0.2,
+  },
+  handleOnBanner: {
+    color: 'rgba(255,255,255,0.9)',
+    textShadowColor: 'rgba(0,0,0,0.65)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
+  },
+  publicThemeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-end',
+    gap: 5,
+    marginTop: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: borderRadius.pill,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: 'rgba(6,14,26,0.35)',
+  },
+  publicThemeChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+    color: 'rgba(255,255,255,0.78)',
   },
   visitorActions: {
     flexDirection: 'row',

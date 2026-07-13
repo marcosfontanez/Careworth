@@ -11,6 +11,9 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from '@/theme/colors';
 import { spacing, pulseverse, pvKit, pvGlassDepthShadow, pvCardRimBloom } from '@/theme';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { isHealthcareHorrorStoriesThemeKey, isLightAppThemeKey } from '@/theme/appThemes';
+import { AppThemedCardShell } from '@/components/theme/AppThemedCardShell';
 
 const GL = pvKit.circles.glassList;
 const CK = pvKit.cards.circle;
@@ -60,6 +63,13 @@ export function PVCircleCard({
   style,
   testID,
 }: PVCircleCardProps) {
+  const { currentTheme: theme } = useAppTheme();
+  const lightCard = isLightAppThemeKey(theme.key);
+  const horrorCard = isHealthcareHorrorStoriesThemeKey(theme.key);
+  const auraAccent = accent ?? theme.accent;
+  const bodyGradient: readonly [string, string, ...string[]] = horrorCard
+    ? ['transparent', 'transparent', 'transparent']
+    : [theme.card, theme.cardAlt, theme.surface];
   const aura =
     Platform.OS === 'ios'
       ? {
@@ -72,11 +82,16 @@ export function PVCircleCard({
 
   const body = (
     <View
-      style={[styles.outer, pvGlassDepthShadow(), pvCardRimBloom(accent ?? pulseverse.electric), style]}
+      style={[
+        styles.outer,
+        pvGlassDepthShadow(),
+        pvCardRimBloom(accent ?? pulseverse.electric),
+        horrorCard && { backgroundColor: 'transparent', borderColor: theme.border },
+      ]}
       testID={testID}
     >
       <LinearGradient
-        colors={[GL.fillTop, GL.fillMid, GL.fillBottom]}
+        colors={bodyGradient}
         locations={[0, 0.5, 1]}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
@@ -97,10 +112,10 @@ export function PVCircleCard({
           pointerEvents="none"
         />
         <LinearGradient
-          colors={[...pvKit.cards.bottomVignette]}
+          colors={lightCard ? ['transparent', 'transparent'] : [...pvKit.cards.bottomVignette]}
           start={{ x: 0.5, y: 0.4 }}
           end={{ x: 0.5, y: 1 }}
-          style={styles.floorVig}
+          style={[styles.floorVig, lightCard && styles.floorVigHidden]}
           pointerEvents="none"
         />
 
@@ -126,11 +141,11 @@ export function PVCircleCard({
                   ) : null}
                   <View style={styles.copy}>
                     {badge ? <View style={styles.badgeMount}>{badge}</View> : null}
-                    <Text style={styles.title} numberOfLines={2}>
+                    <Text style={[styles.title, { color: theme.text }]} numberOfLines={2}>
                       {title}
                     </Text>
                     {subtitle ? (
-                      <Text style={styles.subtitle} numberOfLines={2}>
+                      <Text style={[styles.subtitle, { color: theme.textMuted }]} numberOfLines={2}>
                         {subtitle}
                       </Text>
                     ) : null}
@@ -173,11 +188,11 @@ export function PVCircleCard({
                   ) : null}
                   <View style={styles.copy}>
                     {badge ? <View style={styles.badgeMount}>{badge}</View> : null}
-                    <Text style={styles.title} numberOfLines={2}>
+                    <Text style={[styles.title, { color: theme.text }]} numberOfLines={2}>
                       {title}
                     </Text>
                     {subtitle ? (
-                      <Text style={styles.subtitle} numberOfLines={2}>
+                      <Text style={[styles.subtitle, { color: theme.textMuted }]} numberOfLines={2}>
                         {subtitle}
                       </Text>
                     ) : null}
@@ -215,7 +230,11 @@ export function PVCircleCard({
     </View>
   );
 
-  return body;
+  return (
+    <AppThemedCardShell borderRadius={CK.radius} style={style}>
+      {body}
+    </AppThemedCardShell>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -254,6 +273,9 @@ const styles = StyleSheet.create({
     height: '55%',
     borderBottomLeftRadius: CK.radius,
     borderBottomRightRadius: CK.radius,
+  },
+  floorVigHidden: {
+    opacity: 0,
   },
   hairline: {
     ...StyleSheet.absoluteFillObject,

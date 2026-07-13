@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, borderRadius, layout, shadows, pulseverse } from '@/theme';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { getThemedCardStyle } from '@/theme/appThemeSemantics';
 import type { OwnedBorderEntry } from '@/lib/borders/ownedTypes';
 import { BorderRarityBadge } from '@/components/shop/border/BorderRarityBadge';
 import { compactSourceLabel } from '@/lib/shop/borderDisplayModel';
@@ -34,6 +36,8 @@ export function BorderInventoryTile({
   onEquipPress,
   avatarUrl,
 }: Props) {
+  const { currentTheme: theme } = useAppTheme();
+  const cardRecipe = useMemo(() => getThemedCardStyle(theme), [theme]);
   const { item, collectionName, inventory } = entry;
   const motion =
     item.visual_tier === 'animated' ||
@@ -47,7 +51,13 @@ export function BorderInventoryTile({
 
   return (
     <TouchableOpacity
-      style={[styles.card, { width: BORDER_INVENTORY_TILE_W }, equipped && styles.cardEquipped]}
+      style={[
+        styles.card,
+        cardRecipe,
+        { width: BORDER_INVENTORY_TILE_W },
+        equipped && styles.cardEquipped,
+        equipped && { borderColor: `${theme.primary}88` },
+      ]}
       onPress={onPress}
       activeOpacity={0.92}
       accessibilityRole="button"
@@ -84,14 +94,14 @@ export function BorderInventoryTile({
           ) : null}
         </View>
       </View>
-      <Text style={styles.name} numberOfLines={2}>
+      <Text style={[styles.name, { color: theme.text }]} numberOfLines={2}>
         {item.name}
       </Text>
       {collectionName ? (
-        <Text style={styles.collectionEyebrow}>Collection</Text>
+        <Text style={[styles.collectionEyebrow, { color: `${theme.accent}BF` }]}>Collection</Text>
       ) : null}
       {collectionName ? (
-        <Text style={styles.collection} numberOfLines={2}>
+        <Text style={[styles.collection, { color: theme.textMuted }]} numberOfLines={2}>
           {collectionName}
         </Text>
       ) : null}
@@ -146,8 +156,6 @@ const styles = StyleSheet.create({
     ...shadows.premiumCard,
   },
   cardEquipped: {
-    borderColor: pulseverse.rimEquipped,
-    backgroundColor: 'rgba(10,20,40,0.98)',
     ...shadows.accentEdge,
   },
   equippedBar: {

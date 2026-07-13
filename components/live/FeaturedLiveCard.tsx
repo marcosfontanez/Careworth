@@ -103,8 +103,8 @@ export function FeaturedLiveCard({
       accessibilityRole="button"
       accessibilityLabel={`Join live stream: ${title}`}
     >
-      <View style={styles.inner} collapsable={false}>
-        <View style={styles.media} pointerEvents="none">
+      <View style={[styles.inner, { width, height: cardH }]}>
+        <View style={styles.mediaStage}>
           {showThumbnail ? (
             <Image
               source={{ uri: thumbnailUri }}
@@ -115,34 +115,50 @@ export function FeaturedLiveCard({
               {...pulseImageFeedHeroProps}
             />
           ) : (
-            <LiveHeroPlaceholder />
+            <>
+              <LiveHeroPlaceholder label="LIVE NOW" />
+              <View style={styles.hostSpotlight}>
+                <View style={styles.avatarRingHero}>
+                  {avatarUri ? (
+                    <Image source={{ uri: avatarUri }} style={styles.avatarHero} {...pulseImageListThumbProps} />
+                  ) : (
+                    <View style={styles.avatarHeroFallback}>
+                      <Text style={styles.avatarHeroInitials}>{hostInitials(stream)}</Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={styles.hostSpotlightName} numberOfLines={1}>
+                  {hostName}
+                </Text>
+              </View>
+            </>
           )}
           <LinearGradient
-            colors={['rgba(7, 17, 31, 0.08)', 'rgba(7, 17, 31, 0.55)', 'rgba(7, 17, 31, 0.98)']}
-            locations={[0, 0.38, 1]}
+            colors={['rgba(7, 17, 31, 0.12)', 'rgba(7, 17, 31, 0.45)', 'rgba(7, 17, 31, 0.92)']}
+            locations={[0, 0.42, 1]}
             style={StyleSheet.absoluteFill}
           />
           <LinearGradient
-            colors={['rgba(56,189,248,0.14)', 'rgba(236,72,153,0.08)', 'transparent']}
+            colors={['rgba(56,189,248,0.16)', 'rgba(236,72,153,0.1)', 'transparent']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.accentVeil}
           />
-        </View>
 
-        <View style={styles.topRow}>
-          <View style={styles.topLeftStack}>
-            <LivePill />
-            {shopBadge ? (
-              <View style={styles.shopBadge}>
-                <Ionicons name="bag-handle" size={12} color={colors.primary.gold} />
-                <Text style={styles.shopBadgeTxt} numberOfLines={1}>
-                  {shopBadge}
-                </Text>
-              </View>
-            ) : null}
+          <View style={styles.topRow}>
+            <View style={styles.topLeftStack}>
+              <LivePill size="lg" />
+              {shopBadge ? (
+                <View style={styles.shopBadge}>
+                  <Ionicons name="bag-handle" size={12} color={colors.primary.gold} />
+                  <Text style={styles.shopBadgeTxt} numberOfLines={1}>
+                    {shopBadge}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+            <LiveViewerBadge count={Number.isFinite(stream.viewerCount) ? stream.viewerCount : 0} />
           </View>
-          <LiveViewerBadge count={Number.isFinite(stream.viewerCount) ? stream.viewerCount : 0} />
         </View>
 
         <View style={styles.bottomPanel}>
@@ -228,11 +244,62 @@ const styles = StyleSheet.create({
     })!,
   },
   inner: {
-    flex: 1,
+    flexDirection: 'column',
+    overflow: 'hidden',
   },
-  media: {
-    ...StyleSheet.absoluteFillObject,
+  mediaStage: {
+    flex: 1,
+    minHeight: 0,
     backgroundColor: pulseColors.background,
+    overflow: 'hidden',
+  },
+  hostSpotlight: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingBottom: 28,
+    gap: 10,
+  },
+  avatarRingHero: {
+    padding: 4,
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: 'rgba(56,189,248,0.65)',
+    backgroundColor: 'rgba(8,14,28,0.72)',
+    shadowColor: '#38BDF8',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  avatarHero: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+  },
+  avatarHeroFallback: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(56,189,248,0.22)',
+  },
+  avatarHeroInitials: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: '#E0F2FE',
+  },
+  hostSpotlightName: {
+    ...typography.subtitle,
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#F8FAFC',
+    maxWidth: '78%',
+    textAlign: 'center',
+    textShadowColor: 'rgba(0,0,0,0.5)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
   },
   accentVeil: {
     ...StyleSheet.absoluteFillObject,
@@ -248,7 +315,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingTop: spacing.md,
     paddingHorizontal: spacing.md,
-    zIndex: 2,
+    zIndex: 3,
   },
   topLeftStack: {
     flexDirection: 'column',
@@ -279,15 +346,14 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   bottomPanel: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
+    flexShrink: 0,
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.lg,
-    paddingTop: spacing.xl,
+    paddingTop: spacing.md,
     zIndex: 2,
-    backgroundColor: 'transparent',
+    backgroundColor: 'rgba(8,14,28,0.94)',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(56,189,248,0.18)',
   },
   tagRow: {
     flexDirection: 'row',

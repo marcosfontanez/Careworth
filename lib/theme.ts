@@ -2,6 +2,13 @@ import { create } from 'zustand';
 import { Appearance } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+/**
+ * Legacy device / OS appearance mode (light · dark · system).
+ *
+ * NOT the PulseVerse app theme palette (Pulse Dark, Pulse Light, Pink Glow, Blue Pulse).
+ * For scoped My Pulse / Live / Circles styling, use {@link useAppTheme} from
+ * hooks/useAppTheme.ts and theme/appThemes.ts instead.
+ */
 type ThemeMode = 'light' | 'dark' | 'system';
 
 interface ThemeState {
@@ -13,6 +20,8 @@ interface ThemeState {
 
 const THEME_KEY = 'pulseverse_theme';
 
+/** Device light/dark/system preference — separate from `pulseverse_app_theme_key`. */
+
 function resolveIsDark(mode: ThemeMode): boolean {
   if (mode === 'system') {
     return Appearance.getColorScheme() === 'dark';
@@ -20,6 +29,7 @@ function resolveIsDark(mode: ThemeMode): boolean {
   return mode === 'dark';
 }
 
+/** Device appearance mode store — NOT PulseVerse app theme colors (see useAppTheme). */
 export const useThemeStore = create<ThemeState>((set, get) => ({
   mode: 'system',
   isDark: resolveIsDark('system'),

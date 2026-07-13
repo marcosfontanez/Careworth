@@ -67,6 +67,18 @@ export const APP_STORE_BORDER_PRODUCTS: readonly AppStoreLaunchProduct[] = [
     catalogSlug: 'border-class-of-2026',
     label: 'Class of 2026 border',
   },
+  {
+    productId: 'com.pulseverse.border.shark_week_2026.ios',
+    kind: 'non_consumable',
+    catalogSlug: 'border-shark-week-2026',
+    label: 'Shark Week 2026 border',
+  },
+  {
+    productId: 'com.pulseverse.border.world_chocolate_day_2026.ios',
+    kind: 'non_consumable',
+    catalogSlug: 'border-world-chocolate-day-2026-charity',
+    label: 'World Chocolate Day 2026 charity border',
+  },
 ] as const;
 
 export const APP_STORE_LAUNCH_PRODUCTS: readonly AppStoreLaunchProduct[] = [

@@ -1,0 +1,3 @@
+import { APP_STORE_PREFETCH_PRODUCT_IDS } from '@/lib/shop/appStoreProducts';
+
+export const DEFAULT_STORE_PREFETCH_PRODUCT_IDS = APP_STORE_PREFETCH_PRODUCT_IDS;

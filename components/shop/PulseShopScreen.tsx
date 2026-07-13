@@ -34,12 +34,13 @@ import {
   useShopRefetchers,
   useSparkBalanceNumber,
   useDiamondBalanceNumber,
+  useDiamondAvailableBalance,
   usePurchaseReceipts,
   useRetiredBorders,
 } from '@/hooks/useShopEconomy';
 import { purchaseService } from '@/services/shop/purchaseService';
 import type { PurchaseReceiptRow, ShopItemRow } from '@/lib/shop/types';
-import { ringPreviewColor, sparkPackLabel, isFreeShopBorder } from '@/lib/shop/catalogUtils';
+import { ringPreviewColor, sparkPackLabel, isFreeShopBorder, isHiddenRetiredCatalogBorder } from '@/lib/shop/catalogUtils';
 import {
   CREATOR_GIFT_TIER_META,
   CREATOR_GIFT_TIER_ORDER,
@@ -69,6 +70,7 @@ import { sortBorderItems } from '@/lib/shop/borderDisplayModel';
 import { ShopResultModal, type PulseShopCelebrationPayload } from '@/components/shop/ShopResultModal';
 import { ShopCatalogSkeleton } from '@/components/shop/ShopLoadingSkeleton';
 import { DiamondsInfoModal } from '@/components/shop/DiamondsInfoModal';
+import { SparksInfoModal } from '@/components/shop/SparksInfoModal';
 import { queryClient } from '@/lib/queryClient';
 import { shopKeys } from '@/lib/shop/queryKeys';
 import { shopQueriesService } from '@/services/shop/shopQueries';
@@ -78,7 +80,16 @@ import { buildBorderRewardMetadata } from '@/lib/rewardDelivery/buildBorderMetad
 import { readPurchaseReceiptId, readUserInventoryId } from '@/lib/rewardDelivery/fulfillmentPayload';
 import { rewardDeliveryDebug } from '@/lib/rewardDelivery/debugLog';
 import { supabaseMessage } from '@/utils/supabaseErrors';
+import { shopPurchaseErrorMessage } from '@/lib/shop/shopErrors';
 import { useStoreProductAvailability } from '@/hooks/useStoreProductAvailability';
+import { useRestoreStorePurchases } from '@/hooks/useRestoreStorePurchases';
+import {
+  borderFeaturedPurchaseHint,
+  borderPaidWebToast,
+  directPurchaseLabel,
+  staffBorderSkuMissingMessage,
+  staffSparkPackSkuMissingMessage,
+} from '@/lib/platformStoreCopy';
 import {
   formatShopStorePrice,
   isSparkPackPurchasableInStore,
@@ -90,18 +101,20 @@ import {
 } from '@/lib/shop/storeKitDiagnostics';
 import { iapDiag, IAP_EVENTS, setStaffIapDiagnostics } from '@/lib/shop/iapDiagnostics';
 import { copyTextWithFallback } from '@/lib/copyLink';
+import { ShopThemePacksSection } from '@/components/shop/ShopThemePacksSection';
 
 /** Shown as native browser tooltip on web when hovering the Diamonds balance pill. */
 const DIAMONDS_PILL_TOOLTIP_WEB =
-  'Diamonds are what you earn when someone sends you a Sparks gift (live, on a post, or from your profile). Some may show as pending for a short hold, then move to available. Cashout will use available Diamonds when we turn that on.';
+  'Diamonds are what you earn when someone sends you a Sparks gift. Spend available Diamonds on select borders and shop items in Pulse Shop. Cashout will use available Diamonds when we turn that on.';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const H_PAD = layout.screenPadding;
 
-type ShopTabKey = 'borders' | 'credits' | 'gifts' | 'more';
+type ShopTabKey = 'borders' | 'credits' | 'gifts' | 'themes' | 'more';
 
 const TABS: { key: ShopTabKey; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { key: 'borders', label: 'Borders', icon: 'sparkles-outline' },
+  { key: 'themes', label: 'Themes', icon: 'color-palette-outline' },
   { key: 'credits', label: 'Sparks', icon: 'flash-outline' },
   { key: 'gifts', label: 'Gifts', icon: 'gift-outline' },
   { key: 'more', label: 'More', icon: 'ellipsis-horizontal' },
@@ -121,7 +134,7 @@ export default function PulseShopScreen() {
   const initialTab = useMemo((): ShopTabKey => {
     const t = typeof tabParam === 'string' ? tabParam.toLowerCase() : '';
     if (t === 'sparks') return 'credits';
-    if (t === 'credits' || t === 'gifts' || t === 'more' || t === 'borders') return t;
+    if (t === 'credits' || t === 'gifts' || t === 'more' || t === 'borders' || t === 'themes') return t;
     return 'borders';
   }, [tabParam]);
 
@@ -137,7 +150,8 @@ export default function PulseShopScreen() {
   useEnsureShopWallets(userId);
 
   const catalogQ = useShopCatalog();
-  const showStaffStoreDiagnostics = profile?.roleAdmin === true || __DEV__;
+  /** StoreKit SKU diagnostics — staff admins only (never regular users or dev builds). */
+  const showStaffStoreDiagnostics = profile?.roleAdmin === true;
 
   useEffect(() => {
     if (showStaffStoreDiagnostics) setStaffIapDiagnostics(true);
@@ -162,8 +176,18 @@ export default function PulseShopScreen() {
   const diamondQ = useDiamondWallet(userId);
   const sparkBalance = useSparkBalanceNumber(walletQ.data);
   const diamondBalanceTotal = useDiamondBalanceNumber(diamondQ.data);
+  const diamondsAvailable = useDiamondAvailableBalance(diamondQ.data);
   const invState = useShopInventoryState(userId);
   const { refreshAfterPurchase } = useShopRefetchers(userId);
+  const {
+    restorePurchases,
+    restorePurchasesBusy,
+    restoreFeedback,
+  } = useRestoreStorePurchases({
+    userId,
+    refreshAfterPurchase,
+    mode: 'shop-inline',
+  });
   const receiptsQ = usePurchaseReceipts(userId);
   const shopReceipts: PurchaseReceiptRow[] = (receiptsQ.data ?? []) as PurchaseReceiptRow[];
 
@@ -241,6 +265,8 @@ export default function PulseShopScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [giftTierFilter, setGiftTierFilter] = useState<GiftTierFilter>('all');
   const [diamondsInfoOpen, setDiamondsInfoOpen] = useState(false);
+  const [sparksInfoOpen, setSparksInfoOpen] = useState(false);
+  const [diamondUnlockLoading, setDiamondUnlockLoading] = useState(false);
 
   const browseTileW = useMemo(
     () => Math.min(154, Math.max(132, (SCREEN_W - H_PAD * 2 - 40) / 2.4)),
@@ -299,6 +325,28 @@ export default function PulseShopScreen() {
     [invState, showToast],
   );
 
+  const handleDiamondBorderUnlock = useCallback(
+    async (item: ShopItemRow) => {
+      if (diamondUnlockLoading) return;
+      setDiamondUnlockLoading(true);
+      try {
+        analytics.track('border_diamond_unlock_started', { shop_item_id: item.id });
+        const res = await purchaseService.unlockBorderWithDiamonds(item);
+        if (!res.ok) {
+          showToast(shopPurchaseErrorMessage(res.code, res.message), 'error');
+          return;
+        }
+        await refreshAfterPurchase();
+        analytics.track('border_diamond_unlock_completed', { shop_item_id: item.id });
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        showToast('Border unlocked with Diamonds.', 'success');
+      } finally {
+        setDiamondUnlockLoading(false);
+      }
+    },
+    [diamondUnlockLoading, refreshAfterPurchase, showToast],
+  );
+
   const openBorderBuy = (b: ShopItemRow) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     analytics.track('border_purchase_started', { shop_item_id: b.id, surface: 'shop' });
@@ -314,23 +362,13 @@ export default function PulseShopScreen() {
     }
     if (Platform.OS === 'web') {
       const p = b.real_money_display_price?.trim();
-      showToast(
-        p
-          ? `Paid borders are purchased in the PulseVerse iOS/Android app (${p} in the catalog — charged by your app store).`
-          : 'Paid borders are purchased in the PulseVerse iOS/Android app.',
-        'info',
-      );
+      showToast(borderPaidWebToast(p), 'info');
       return;
     }
     const borderSku = storeSkuForShopItem(b, storePlatform);
     if (isStoreSkuMissing(borderSku)) {
       if (showStaffStoreDiagnostics) {
-        showToast(
-          Platform.OS === 'ios'
-            ? `StoreKit did not return ${borderSku ?? 'SKU'}. Check App Store Connect or wait for propagation.`
-            : `Play Billing did not return ${borderSku ?? 'SKU'}. Check Play Console.`,
-          'info',
-        );
+        showToast(staffBorderSkuMissingMessage(borderSku ?? undefined), 'info');
       }
       return;
     }
@@ -358,7 +396,7 @@ export default function PulseShopScreen() {
   const [showRetired, setShowRetired] = useState(false);
   const retiredQ = useRetiredBorders(showRetired);
   const retiredBorders = useMemo(
-    () => (retiredQ.data ?? []) as ShopItemRow[],
+    () => ((retiredQ.data ?? []) as ShopItemRow[]).filter((row) => !isHiddenRetiredCatalogBorder(row)),
     [retiredQ.data],
   );
 
@@ -406,12 +444,31 @@ export default function PulseShopScreen() {
           layout="split"
           trailing={
             <View style={styles.headerWalletStack}>
-              <View style={styles.sparksPill}>
+              <TouchableOpacity
+                style={styles.sparksPill}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  userId
+                    ? `Sparks ${sparkBalance.toLocaleString()}. Tap for details.`
+                    : 'Sparks. Tap for details.'
+                }
+                onPress={() => setSparksInfoOpen(true)}
+                activeOpacity={0.85}
+                disabled={!userId && walletQ.isLoading}
+              >
                 <Ionicons name="flash" size={15} color={pulseverse.electricSoft} style={{ marginRight: 6 }} />
                 {walletQ.isLoading && !walletQ.data ? (
                   <ActivityIndicator size="small" color={pulseverse.electricSoft} />
                 ) : !userId ? (
-                  <Text style={styles.sparksSignedOut}>Sign in for balance</Text>
+                  <>
+                    <Text style={styles.sparksSignedOut}>Sign in for balance</Text>
+                    <Ionicons
+                      name="information-circle-outline"
+                      size={16}
+                      color={pulseverse.electricSoft}
+                      style={{ marginLeft: 6, opacity: 0.85 }}
+                    />
+                  </>
                 ) : (
                   <View style={styles.sparksPillInner}>
                     <Text style={styles.sparksText}>
@@ -420,9 +477,15 @@ export default function PulseShopScreen() {
                     {walletQ.isFetching ? (
                       <ActivityIndicator size="small" color={pulseverse.electricSoft} style={{ marginLeft: 8 }} />
                     ) : null}
+                    <Ionicons
+                      name="information-circle-outline"
+                      size={16}
+                      color={pulseverse.electricSoft}
+                      style={{ marginLeft: 6, opacity: 0.85 }}
+                    />
                   </View>
                 )}
-              </View>
+              </TouchableOpacity>
               {userId ? (
                 <TouchableOpacity
                   style={styles.diamondsPill}
@@ -457,6 +520,46 @@ export default function PulseShopScreen() {
             </View>
           }
         />
+
+        {Platform.OS !== 'web' ? (
+          <View style={styles.restoreCard}>
+            <TouchableOpacity
+              style={[styles.restoreBtn, restorePurchasesBusy && styles.restoreBtnDisabled]}
+              onPress={restorePurchasesBusy ? undefined : restorePurchases}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel="Restore Purchases"
+              accessibilityState={{ busy: restorePurchasesBusy }}
+            >
+              {restorePurchasesBusy ? (
+                <ActivityIndicator size="small" color={pulseverse.electricSoft} style={styles.restoreBtnIcon} />
+              ) : (
+                <Ionicons
+                  name="refresh-outline"
+                  size={18}
+                  color={pulseverse.electricSoft}
+                  style={styles.restoreBtnIcon}
+                />
+              )}
+              <Text style={styles.restoreBtnText}>
+                {restorePurchasesBusy ? 'Restoring…' : 'Restore Purchases'}
+              </Text>
+            </TouchableOpacity>
+            <Text style={styles.restoreHelper}>
+              Restore previously purchased borders and other non-consumable items. Consumable Sparks
+              remain tied to your PulseVerse account balance.
+            </Text>
+            {restoreFeedback.kind === 'success' ? (
+              <Text style={styles.restoreFeedbackSuccess}>{restoreFeedback.message}</Text>
+            ) : null}
+            {restoreFeedback.kind === 'empty' ? (
+              <Text style={styles.restoreFeedbackMuted}>{restoreFeedback.message}</Text>
+            ) : null}
+            {restoreFeedback.kind === 'error' ? (
+              <Text style={styles.restoreFeedbackError}>{restoreFeedback.message}</Text>
+            ) : null}
+          </View>
+        ) : null}
 
         <View style={styles.tabRow}>
           {TABS.map((t) => {
@@ -581,7 +684,7 @@ export default function PulseShopScreen() {
                           {!isFreeShopBorder(feat) ? (
                             <View style={styles.directPurchaseRow}>
                               <Ionicons name="phone-portrait-outline" size={14} color={colors.dark.textMuted} />
-                              <Text style={styles.directPurchaseText}>Direct purchase · App Store / Google Play</Text>
+                              <Text style={styles.directPurchaseText}>{directPurchaseLabel()}</Text>
                             </View>
                           ) : (
                             <View style={styles.directPurchaseRow}>
@@ -654,9 +757,7 @@ export default function PulseShopScreen() {
                             <Text style={styles.webIapNoteText}>
                               {isFreeShopBorder(feat)
                                 ? 'Tap the card to open details and claim this border free.'
-                                : feat.real_money_display_price?.trim()
-                                  ? `Listed at ${feat.real_money_display_price.trim()} in the catalog — purchase in the iOS/Android app with your app store account.`
-                                  : 'Border purchases run in the iOS/Android app with the native store.'}
+                                : borderFeaturedPurchaseHint(feat.real_money_display_price?.trim())}
                             </Text>
                           </View>
                         ) : (
@@ -968,12 +1069,7 @@ export default function PulseShopScreen() {
                           }
                           if (!purchasable) {
                             if (staffMissing) {
-                              showToast(
-                                storeSku
-                                  ? `StoreKit has not returned ${storeSku} yet (propagating or missing in App Store Connect).`
-                                  : 'This pack has no iOS product ID in the catalog.',
-                                'info',
-                              );
+                              showToast(staffSparkPackSkuMissingMessage(storeSku ?? undefined), 'info');
                             }
                             return;
                           }
@@ -1189,6 +1285,12 @@ export default function PulseShopScreen() {
               </View>
             )}
 
+            {tab === 'themes' && (
+              <View style={styles.tabPane}>
+                <ShopThemePacksSection />
+              </View>
+            )}
+
             {tab === 'more' && (
               <View style={styles.tabPane}>
                 <LinearGradient
@@ -1256,6 +1358,12 @@ export default function PulseShopScreen() {
         onOpenMyBorders={() => {
           setBorderDetailItem(null);
           router.push('/my-borders' as any);
+        }}
+        diamondsAvailable={diamondsAvailable}
+        diamondUnlockLoading={diamondUnlockLoading}
+        onDiamondUnlock={() => {
+          if (!borderDetailItem) return;
+          void handleDiamondBorderUnlock(borderDetailItem);
         }}
       />
 
@@ -1501,6 +1609,19 @@ export default function PulseShopScreen() {
         onClose={() => setCelebration(null)}
       />
 
+      <SparksInfoModal
+        visible={sparksInfoOpen}
+        onClose={() => setSparksInfoOpen(false)}
+        wallet={walletQ.data}
+        walletError={
+          walletQ.error
+            ? supabaseMessage(walletQ.error)
+            : walletQ.isFetched && !walletQ.isLoading && userId && walletQ.data == null
+              ? 'No wallet row returned (check user id matches SQL query).'
+              : null
+        }
+      />
+
       <DiamondsInfoModal
         visible={diamondsInfoOpen}
         onClose={() => setDiamondsInfoOpen(false)}
@@ -1521,6 +1642,67 @@ export default function PulseShopScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.dark.bg },
   scroll: { paddingHorizontal: H_PAD },
+  restoreCard: {
+    marginTop: 4,
+    marginBottom: 14,
+    padding: 14,
+    borderRadius: borderRadius.xl,
+    backgroundColor: 'rgba(12,18,32,0.82)',
+    borderWidth: 1,
+    borderColor: 'rgba(56,189,248,0.18)',
+  },
+  restoreBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    borderRadius: borderRadius.lg,
+    backgroundColor: 'rgba(30,41,59,0.72)',
+    borderWidth: 1,
+    borderColor: 'rgba(56,189,248,0.28)',
+  },
+  restoreBtnDisabled: {
+    opacity: 0.72,
+  },
+  restoreBtnIcon: {
+    marginRight: 8,
+  },
+  restoreBtnText: {
+    color: colors.dark.text,
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+  restoreHelper: {
+    marginTop: 10,
+    color: colors.dark.textMuted,
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: '500',
+  },
+  restoreFeedbackSuccess: {
+    marginTop: 10,
+    color: colors.status.success,
+    fontSize: 13,
+    fontWeight: '600',
+    lineHeight: 18,
+  },
+  restoreFeedbackMuted: {
+    marginTop: 10,
+    color: colors.dark.textSecondary,
+    fontSize: 13,
+    fontWeight: '600',
+    lineHeight: 18,
+  },
+  restoreFeedbackError: {
+    marginTop: 10,
+    color: colors.status.error,
+    fontSize: 13,
+    fontWeight: '600',
+    lineHeight: 18,
+  },
   tabPane: { paddingBottom: 8 },
   skeletonPane: {
     marginBottom: 12,

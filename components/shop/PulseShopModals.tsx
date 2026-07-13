@@ -28,6 +28,14 @@ import { useProfileByHandle } from '@/hooks/useShopEconomy';
 import { profilesService } from '@/services/supabase/profiles';
 import type { UserProfile } from '@/types';
 import { shopErrorHint, shopPurchaseErrorMessage } from '@/lib/shop/shopErrors';
+import {
+  recoverSparksAccessibilityLabel,
+  recoverSparksBusyLabel,
+  recoverSparksIdleLabel,
+  sparkPackNativeBillingBody,
+  sparkPackWebInfoBody,
+  storeDisplayName,
+} from '@/lib/platformStoreCopy';
 
 function canDismissPurchaseModal(busy: boolean, stage: IapPurchaseStage | null): boolean {
   if (!busy) return true;
@@ -46,19 +54,6 @@ function dismissPurchaseModal(
     setBusy(false);
   }
   onClose();
-}
-
-/**
- * Store name for purchase copy. Three-way so the label is correct on every
- * runtime — Android shows "Google Play", iOS shows "the App Store", and the web
- * build (Platform.OS === 'web') shows a neutral "the store" instead of wrongly
- * saying "Apple". If you ever see "Apple" on an Android device, the app is
- * running a stale JS bundle from before this change — reload/rebuild it.
- */
-function storeDisplayName(): string {
-  if (Platform.OS === 'android') return 'Google Play';
-  if (Platform.OS === 'ios') return 'the App Store';
-  return 'the store';
 }
 
 function iapRealStageLabel(
@@ -907,28 +902,11 @@ export function CreditPackConfirmModal({
           <Text style={styles.sheetTitle}>{packLabel}</Text>
           {webInfo ? (
             <Text style={styles.sheetBody}>
-              Spark packs are purchased through the{' '}
-              <Text style={{ fontWeight: '800' }}>iOS or Android app</Text> (App Store / Google Play). After you buy on
-              mobile while signed in as the same account, your balance updates everywhere — and you’ll get the same{' '}
-              <Text style={{ fontWeight: '800' }}>reward celebration</Text> (toast → gift reveal) as on native.
+              {sparkPackWebInfoBody()}
               {tag ? ` Pack highlight: ${tag}.` : ''}
             </Text>
           ) : (
-            <Text style={styles.sheetBody}>
-              {storeDisplayPrice ? (
-                <>
-                  You’ll be charged{' '}
-                  <Text style={{ fontWeight: '800', color: '#22D3EE' }}>{storeDisplayPrice}</Text> through the App
-                  Store or Google Play
-                  {tag ? ` · ${tag}` : ''}.
-                </>
-              ) : (
-                <>
-                  Spark packs are billed through the App Store or Google Play. You’ll see localized pricing on the next
-                  step{tag ? ` · ${tag}` : ''}.
-                </>
-              )}
-            </Text>
+            <Text style={styles.sheetBody}>{sparkPackNativeBillingBody(storeDisplayPrice, tag)}</Text>
           )}
           {err ? <Text style={styles.errorText}>{err}</Text> : null}
           {showRecover ? (
@@ -938,11 +916,11 @@ export function CreditPackConfirmModal({
               disabled={busy}
               activeOpacity={0.88}
               accessibilityRole="button"
-              accessibilityLabel="Recover Sparks from Google Play"
+              accessibilityLabel={recoverSparksAccessibilityLabel()}
             >
               <Ionicons name="refresh-circle-outline" size={18} color={colors.primary.teal} />
               <Text style={styles.recoverSparksBtnText}>
-                {busy ? 'Recovering from Google Play…' : 'Recover Sparks (don’t buy again)'}
+                {busy ? recoverSparksBusyLabel() : recoverSparksIdleLabel()}
               </Text>
             </TouchableOpacity>
           ) : null}

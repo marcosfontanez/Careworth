@@ -21,10 +21,9 @@ import { sendSentryTestEvent } from '@/lib/monitoring';
 import { useFeatureFlags } from '@/lib/featureFlags';
 import { userHasEmailPasswordIdentity } from '@/lib/authIdentity';
 import { navigateToLoginAfterSignOut } from '@/lib/authExitNavigation';
-import { purchaseService } from '@/services/shop/purchaseService';
-import { useQueryClient } from '@tanstack/react-query';
 import { useShopRefetchers } from '@/hooks/useShopEconomy';
-import { shopKeys } from '@/lib/shop/queryKeys';
+import { useRestoreStorePurchases } from '@/hooks/useRestoreStorePurchases';
+import { restorePurchasesSettingsSubtitle } from '@/lib/platformStoreCopy';
 import { setStaffIapDiagnostics } from '@/lib/shop/iapDiagnostics';
 
 /** After sign-out, jump to login. Avoid `router.dismiss(1)` loops — they dispatch POP and warn when no modal stack exists. */
@@ -41,13 +40,17 @@ export default function SettingsScreen() {
   const creatorTips = useFeatureFlags((s) => s.creatorTips);
   const showChangePassword = userHasEmailPasswordIdentity(user);
 
-  const queryClient = useQueryClient();
   const { refreshAfterPurchase } = useShopRefetchers(user?.id);
+  const { restorePurchases, restorePurchasesBusy } = useRestoreStorePurchases({
+    userId: user?.id,
+    refreshAfterPurchase,
+    mode: 'settings-toast',
+    notify: (message, type) => toast.show(message, type),
+  });
 
   const [privateProfile, setPrivateProfile] = useState(profile?.privacyMode === 'private');
   const [privacySaving, setPrivacySaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [restorePurchasesBusy, setRestorePurchasesBusy] = useState(false);
   const [signOutBusy, setSignOutBusy] = useState(false);
 
   useEffect(() => {
@@ -103,79 +106,6 @@ export default function SettingsScreen() {
       toast.show('Sent a test error to Sentry — check Issues in ~30s.', 'success');
     } else {
       toast.show(r.reason, 'error');
-    }
-  };
-
-  const handleRestorePurchases = async () => {
-    if (Platform.OS === 'web') {
-      toast.show('Restore purchases is available in the iOS or Android app.', 'info');
-      return;
-    }
-    if (!user) {
-      toast.show('Sign in to restore purchases.', 'error');
-      return;
-    }
-    setRestorePurchasesBusy(true);
-    try {
-      const outcome = await Promise.race([
-        purchaseService.restoreStorePurchases(),
-        new Promise<{ ok: false; code: string; message: string }>((resolve) =>
-          setTimeout(
-            () =>
-              resolve({
-                ok: false,
-                code: 'RESTORE_TIMEOUT',
-                message: 'Restore timed out. Try again when the App Store dialog is dismissed.',
-              }),
-            120_000,
-          ),
-        ),
-      ]);
-      if (!outcome.ok) {
-        toast.show(
-          outcome.code === 'RESTORE_FAILED'
-            ? 'Could not restore purchases. Try again.'
-            : outcome.message,
-          'error',
-        );
-        return;
-      }
-      await refreshAfterPurchase();
-      await queryClient.invalidateQueries({ queryKey: shopKeys.catalog() });
-      const d = outcome.data;
-      const synced = Number(d.border_entitlements_synced ?? 0);
-      const sparksRecovered = Number(d.sparks_recovered ?? 0);
-      const found = Number(d.store_purchases_found ?? 0);
-      const sparkSeen = Number(d.spark_purchases_seen ?? 0);
-      if (sparksRecovered > 0) {
-        toast.show(
-          `Recovered ${sparksRecovered} Spark purchase${sparksRecovered === 1 ? '' : 's'} — your balance is updated.`,
-          'success',
-        );
-      } else if (synced > 0) {
-        toast.show(`Restored ${synced} border purchase${synced === 1 ? '' : 's'}.`, 'success');
-      } else if (found === 0) {
-        toast.show(
-          Platform.OS === 'ios'
-            ? 'No restorable purchases found on this Apple ID. If you were charged for Sparks, open Pulse Shop → your pack and try again, or use a Sandbox tester on TestFlight.'
-            : 'Google Play did not return any purchase on this device. If you were charged for Sparks, open Pulse Shop → your pack → Recover Sparks (do not buy again).',
-          'info',
-        );
-      } else if (sparkSeen > 0) {
-        toast.show(
-          'Found a Spark purchase but could not credit it yet. Open Pulse Shop → your pack → Recover Sparks, and ensure the app is on the latest build.',
-          'info',
-        );
-      } else {
-        toast.show(
-          Platform.OS === 'ios'
-            ? 'Borders are up to date. Restore re-syncs paid borders; stuck Spark packs may need another purchase attempt after server recovery.'
-            : 'Borders are up to date. Restore does not list stuck Spark packs when Play hides them — use Pulse Shop → Recover Sparks if you were charged.',
-          'info',
-        );
-      }
-    } finally {
-      setRestorePurchasesBusy(false);
     }
   };
 
@@ -435,8 +365,8 @@ export default function SettingsScreen() {
               <SettingRow
                 icon="refresh-outline"
                 label="Restore purchases"
-                subtitle="Re-sync border purchases from the App Store or Google Play (required for review)."
-                onPress={restorePurchasesBusy ? undefined : handleRestorePurchases}
+                subtitle={restorePurchasesSettingsSubtitle()}
+                onPress={restorePurchasesBusy ? undefined : restorePurchases}
                 right={
                   restorePurchasesBusy ? (
                     <ActivityIndicator size="small" color={colors.primary.teal} />

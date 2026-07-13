@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { PROFILE_NEON_BORDER_PRESETS } from '@/components/mypage/ProfileNeonPills';
 import { colors, borderRadius, spacing, typography } from '@/theme';
+import { useAppTheme } from '@/hooks/useAppTheme';
 
 const GO_LIVE_NEON = PROFILE_NEON_BORDER_PRESETS[2];
 
@@ -18,15 +19,16 @@ export type LiveHubHeaderProps = {
  * PulseVerse Live tab header — premium lockup + collapse on scroll (subtitle / brand hide when compact).
  */
 export function LiveHubHeader({ compact, onSearch, onBell, onGoLive }: LiveHubHeaderProps) {
+  const { currentTheme: theme } = useAppTheme();
   return (
-    <View style={[styles.header, compact && styles.headerCompact]}>
+    <View style={[styles.header, compact && styles.headerCompact, { borderBottomColor: theme.divider }]}>
       <TouchableOpacity onPress={onSearch} hitSlop={12} style={styles.headerSideBtn} accessibilityLabel="Search">
-        <Ionicons name="search-outline" size={22} color={colors.dark.textSecondary} />
+        <Ionicons name="search-outline" size={22} color={theme.textMuted} />
       </TouchableOpacity>
 
       <View style={styles.headerCenter}>
         <View style={styles.headerTitleBlock}>
-          {!compact ? <Text style={styles.headerBrand}>PULSEVERSE</Text> : null}
+          {!compact ? <Text style={[styles.headerBrand, { color: theme.textMuted }]}>PULSEVERSE</Text> : null}
           <View style={styles.headerTitleRow}>
             <View style={[styles.headerLivePill, compact && styles.headerLivePillCompact]} accessibilityLabel="Live broadcasts">
               <View style={styles.headerLivePulse} />
@@ -34,14 +36,14 @@ export function LiveHubHeader({ compact, onSearch, onBell, onGoLive }: LiveHubHe
             </View>
           </View>
           {!compact ? (
-            <Text style={styles.headerSubtitle}>Discover · Learn · Shop</Text>
+            <Text style={[styles.headerSubtitle, { color: theme.textMuted }]}>Discover · Learn · Shop</Text>
           ) : null}
         </View>
       </View>
 
       <View style={styles.headerRight}>
         <TouchableOpacity onPress={onBell} hitSlop={10} accessibilityLabel="Notifications">
-          <Ionicons name="notifications-outline" size={compact ? 20 : 21} color={colors.dark.textSecondary} />
+          <Ionicons name="notifications-outline" size={compact ? 20 : 21} color={theme.textMuted} />
         </TouchableOpacity>
         <Pressable
           style={({ pressed }) => [pressed && styles.goLiveNeonPressed]}

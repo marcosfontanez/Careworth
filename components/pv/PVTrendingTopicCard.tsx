@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '@/theme/colors';
 import { spacing, pulseverse, pvKit, pvGlassDepthShadow, pvCardRimBloom, pvRankGoldBloom } from '@/theme';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { getSoftCardStyle, getSoftCardTextStyles } from '@/theme/appThemeSemantics';
+import { isHealthcareHorrorStoriesThemeKey, isLightAppThemeKey, isPremiumPackThemeKey } from '@/theme/appThemes';
+import { AppThemedCardShell } from '@/components/theme/AppThemedCardShell';
+import { getCircleCardFillStyle } from '@/lib/circles/circleThemedCard';
 
 const GL = pvKit.circles.glassList;
 const TK = pvKit.cards.trending;
@@ -36,8 +41,140 @@ function formatTopic(topic: string, mode: 'hashtag' | 'plain') {
   return topic.startsWith('#') ? topic : `#${topic}`;
 }
 
-/** Trending row — volumetric glass, gold #1 halo, strong headline / meta contrast. */
-export function PVTrendingTopicCard({
+/** Trending row — soft card on light themes; volumetric glass on Pulse Dark. */
+export function PVTrendingTopicCard(props: PVTrendingTopicCardProps) {
+  const { currentTheme: theme } = useAppTheme();
+  const light = isLightAppThemeKey(theme.key);
+
+  if (light) {
+    return <LightTrendingTopicCard {...props} />;
+  }
+
+  return <DarkTrendingTopicCard {...props} />;
+}
+
+function LightTrendingTopicCard({
+  topic,
+  topicMode = 'hashtag',
+  statLabel,
+  categoryLabel,
+  timeLabel,
+  preview,
+  rank,
+  accentColor,
+  onPress,
+  style,
+  testID,
+}: PVTrendingTopicCardProps) {
+  const { currentTheme: theme } = useAppTheme();
+  const cardStyle = useMemo(() => getSoftCardStyle(theme), [theme]);
+  const text = useMemo(() => getSoftCardTextStyles(theme), [theme]);
+  const accent = accentColor ?? theme.primary;
+  const gold = colors.primary.gold;
+  const rankIsGold = rank === 1;
+  const headline = formatTopic(topic, topicMode);
+
+  const rankStyle =
+    rank === 1
+      ? { backgroundColor: `${gold}22`, borderColor: `${gold}88` }
+      : rank === 2 || rank === 3
+        ? { backgroundColor: `${accent}18`, borderColor: `${accent}55` }
+        : { backgroundColor: theme.cardAlt, borderColor: theme.semantics.softCardBorder };
+
+  const iconStyle =
+    rank === 1
+      ? { backgroundColor: `${gold}20`, borderColor: `${gold}66` }
+      : { backgroundColor: `${accent}14`, borderColor: `${accent}44` };
+
+  const body = (
+    <View
+      style={[
+        styles.lightOuter,
+        cardStyle,
+        { borderRadius: TK.radius, backgroundColor: theme.card },
+        style,
+      ]}
+      testID={testID}
+    >
+      <View style={styles.pad}>
+        <View style={styles.row}>
+          {rank != null ? (
+            <View style={[styles.lightRank, rankStyle]}>
+              <Text
+                style={[
+                  styles.lightRankNum,
+                  rankIsGold ? { color: gold } : { color: text.title.color },
+                ]}
+              >
+                {rank}
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={[styles.lightIconTile, iconStyle]}>
+            {rank === 1 ? (
+              <Ionicons name="flash" size={22} color={gold} />
+            ) : rank === 2 || rank === 3 ? (
+              <Ionicons name="flame" size={20} color={accent} />
+            ) : (
+              <Ionicons name="trending-up" size={20} color={accent} />
+            )}
+          </View>
+
+          <View style={styles.body}>
+            <Text style={[styles.lightTitle, { color: text.title.color }]} numberOfLines={2}>
+              {headline}
+            </Text>
+            {preview ? (
+              <Text style={[styles.lightPreview, { color: text.muted.color }]} numberOfLines={1}>
+                {preview}
+              </Text>
+            ) : null}
+            {(categoryLabel || statLabel || timeLabel) && (
+              <View style={styles.metaRow}>
+                {categoryLabel ? (
+                  <Text style={[styles.lightCategory, { color: accent }]} numberOfLines={1}>
+                    {categoryLabel}
+                  </Text>
+                ) : null}
+                {categoryLabel && (statLabel || timeLabel) ? (
+                  <Text style={[styles.dot, { color: text.muted.color }]}>·</Text>
+                ) : null}
+                {statLabel ? (
+                  <Text style={[styles.lightEngagement, { color: text.muted.color }]} numberOfLines={1}>
+                    {statLabel}
+                  </Text>
+                ) : null}
+                {statLabel && timeLabel ? (
+                  <Text style={[styles.dot, { color: text.muted.color }]}>·</Text>
+                ) : null}
+                {timeLabel ? (
+                  <Text style={[styles.lightTime, { color: text.muted.color }]} numberOfLines={1}>
+                    {timeLabel}
+                  </Text>
+                ) : null}
+              </View>
+            )}
+          </View>
+
+          <Ionicons name="chevron-forward" size={20} color={accent} />
+        </View>
+      </View>
+    </View>
+  );
+
+  if (onPress) {
+    return (
+      <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [pressed && styles.pressed]}>
+        {body}
+      </Pressable>
+    );
+  }
+
+  return body;
+}
+
+function DarkTrendingTopicCard({
   topic,
   topicMode = 'hashtag',
   statLabel,
@@ -50,6 +187,9 @@ export function PVTrendingTopicCard({
   style,
   testID,
 }: PVTrendingTopicCardProps) {
+  const { currentTheme: theme } = useAppTheme();
+  const premiumShell = isPremiumPackThemeKey(theme.key);
+  const horrorCard = isHealthcareHorrorStoriesThemeKey(theme.key);
   const headline = formatTopic(topic, topicMode);
   const gold = colors.primary.gold;
   const rankIsGold = rank === 1;
@@ -75,9 +215,24 @@ export function PVTrendingTopicCard({
         : {};
 
   const body = (
-    <View style={[styles.outer, pvGlassDepthShadow(), pvCardRimBloom(), style]} testID={testID}>
+    <View
+      style={[
+        styles.outer,
+        pvGlassDepthShadow(),
+        pvCardRimBloom(),
+        premiumShell && getCircleCardFillStyle(theme),
+        style,
+      ]}
+      testID={testID}
+    >
       <LinearGradient
-        colors={[GL.fillTop, GL.fillMid, GL.fillBottom]}
+        colors={
+          horrorCard
+            ? ['transparent', 'transparent', 'transparent']
+            : premiumShell
+              ? [theme.card, theme.cardAlt, theme.surface]
+              : [GL.fillTop, GL.fillMid, GL.fillBottom]
+        }
         locations={[0, 0.5, 1]}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
@@ -127,11 +282,11 @@ export function PVTrendingTopicCard({
             </LinearGradient>
 
             <View style={styles.body}>
-              <Text style={styles.title} numberOfLines={2}>
+              <Text style={[styles.title, premiumShell && { color: theme.text }]} numberOfLines={2}>
                 {headline}
               </Text>
               {preview ? (
-                <Text style={styles.preview} numberOfLines={1}>
+                <Text style={[styles.preview, premiumShell && { color: theme.textMuted }]} numberOfLines={1}>
                   {preview}
                 </Text>
               ) : null}
@@ -143,16 +298,18 @@ export function PVTrendingTopicCard({
                     </Text>
                   ) : null}
                   {categoryLabel && (statLabel || timeLabel) ? (
-                    <Text style={styles.dot}>·</Text>
+                    <Text style={[styles.dot, premiumShell && { color: theme.textMuted }]}>·</Text>
                   ) : null}
                   {statLabel ? (
-                    <Text style={styles.engagement} numberOfLines={1}>
+                    <Text style={[styles.engagement, premiumShell && { color: theme.textMuted }]} numberOfLines={1}>
                       {statLabel}
                     </Text>
                   ) : null}
-                  {statLabel && timeLabel ? <Text style={styles.dot}>·</Text> : null}
+                  {statLabel && timeLabel ? (
+                    <Text style={[styles.dot, premiumShell && { color: theme.textMuted }]}>·</Text>
+                  ) : null}
                   {timeLabel ? (
-                    <Text style={styles.time} numberOfLines={1}>
+                    <Text style={[styles.time, premiumShell && { color: theme.textMuted }]} numberOfLines={1}>
                       {timeLabel}
                     </Text>
                   ) : null}
@@ -170,10 +327,26 @@ export function PVTrendingTopicCard({
   );
 
   if (onPress) {
-    return (
+    const pressable = (
       <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [pressed && styles.pressed]}>
         {body}
       </Pressable>
+    );
+    if (premiumShell) {
+      return (
+        <AppThemedCardShell theme={theme} borderRadius={TK.radius}>
+          {pressable}
+        </AppThemedCardShell>
+      );
+    }
+    return pressable;
+  }
+
+  if (premiumShell) {
+    return (
+      <AppThemedCardShell theme={theme} borderRadius={TK.radius}>
+        {body}
+      </AppThemedCardShell>
     );
   }
 
@@ -181,6 +354,54 @@ export function PVTrendingTopicCard({
 }
 
 const styles = StyleSheet.create({
+  lightOuter: {
+    overflow: 'hidden',
+  },
+  lightRank: {
+    width: TK.rankSize,
+    height: TK.rankSize,
+    borderRadius: TK.rankSize / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+  },
+  lightRankNum: {
+    fontSize: 15,
+    fontWeight: '900',
+  },
+  lightIconTile: {
+    width: TK.iconTile,
+    height: TK.iconTile,
+    borderRadius: TK.iconTileRadius,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+  },
+  lightTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    letterSpacing: -0.35,
+    lineHeight: 22,
+  },
+  lightPreview: {
+    marginTop: 6,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '500',
+  },
+  lightCategory: {
+    fontSize: 12,
+    fontWeight: '800',
+    maxWidth: '48%',
+  },
+  lightEngagement: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  lightTime: {
+    fontSize: 12,
+    fontWeight: '700',
+  },
   outer: {
     borderRadius: TK.radius,
     borderWidth: 1,

@@ -12,7 +12,7 @@
 --
 -- Model notes (see audit):
 --   - Circles are rows in `public.communities` (slug is UNIQUE).
---   - There is no is_active / is_public / is_discoverable column â€” any row in
+--   - There is no is_active / is_public / is_discoverable column — any row in
 --     `communities` is discoverable. So inserting rows is enough to surface them.
 --   - Confessions / anonymous posting is slug-based (`confessions`). None of the
 --     new Circles use that slug, so they are normal (non-anonymous) Circles.
@@ -32,7 +32,7 @@ values
   (
     'petverse',
     'PetVerse',
-    'ðŸ¾',
+    '🐾',
     '#FB923C',
     'Pets, funny animal moments, pet reactions, pet stories, and pet personality posts.',
     array['General Public'],
@@ -41,9 +41,9 @@ values
     0,
     0,
     jsonb_build_object(
-      'welcome_copy', 'Welcome to PetVerse â€” for pet parents, funny animal moments, and chaotic pet energy. Show off your pets and keep it kind.',
+      'welcome_copy', 'Welcome to PetVerse — for pet parents, funny animal moments, and chaotic pet energy. Show off your pets and keep it kind.',
       'rules', jsonb_build_array(
-        'Be respectful â€” no harassment, threats, hate, or bullying',
+        'Be respectful — no harassment, threats, hate, or bullying',
         'No doxxing or sharing private personal information',
         'No scams, spam, or misleading money claims',
         'Keep it legal, safe, and welcoming',
@@ -59,7 +59,7 @@ values
   (
     'foodie-finds',
     'Foodie Finds',
-    'ðŸ½ï¸',
+    '🍽️',
     '#F59E0B',
     'Food reviews, home cooking, snacks, restaurants, comfort meals, and hidden gems.',
     array['General Public'],
@@ -68,9 +68,9 @@ values
     0,
     0,
     jsonb_build_object(
-      'welcome_copy', 'Welcome to Foodie Finds â€” best bites, hidden gems, and meals worth sharing.',
+      'welcome_copy', 'Welcome to Foodie Finds — best bites, hidden gems, and meals worth sharing.',
       'rules', jsonb_build_array(
-        'Be respectful â€” no harassment, threats, hate, or bullying',
+        'Be respectful — no harassment, threats, hate, or bullying',
         'No doxxing or sharing private personal information',
         'No scams, spam, or misleading money claims',
         'Keep it legal, safe, and welcoming',
@@ -78,7 +78,7 @@ values
       ),
       'weekly_prompt', jsonb_build_object(
         'title', 'Best thing I ate this week.',
-        'body', 'Share a photo and tell us why it slapped â€” restaurant, home cook, or struggle meal.',
+        'body', 'Share a photo and tell us why it slapped — restaurant, home cook, or struggle meal.',
         'cta', 'Share your plate'
       )
     )
@@ -86,7 +86,7 @@ values
   (
     'main-character-moments',
     'Main Character Moments',
-    'ðŸŽ¬',
+    '🎬',
     '#A855F7',
     'Funny, dramatic, embarrassing, cinematic, or unforgettable everyday moments.',
     array['General Public'],
@@ -95,9 +95,9 @@ values
     0,
     0,
     jsonb_build_object(
-      'welcome_copy', 'Welcome to Main Character Moments â€” everyday stories that felt like a movie scene.',
+      'welcome_copy', 'Welcome to Main Character Moments — everyday stories that felt like a movie scene.',
       'rules', jsonb_build_array(
-        'Be respectful â€” no harassment, threats, hate, or bullying',
+        'Be respectful — no harassment, threats, hate, or bullying',
         'No doxxing or sharing private personal information',
         'No scams, spam, or misleading money claims',
         'Keep it legal, safe, and welcoming',
@@ -105,7 +105,7 @@ values
       ),
       'weekly_prompt', jsonb_build_object(
         'title', 'This felt like a movie scene.',
-        'body', 'Tell us about your accidental main character moment â€” funny, dramatic, or cinematic.',
+        'body', 'Tell us about your accidental main character moment — funny, dramatic, or cinematic.',
         'cta', 'Tell your story'
       )
     )
@@ -113,7 +113,7 @@ values
   (
     'the-drama-room',
     'The Drama Room',
-    'ðŸµ',
+    '🍵',
     '#F472B6',
     'Petty drama, relationship situations, workplace stories, neighbor drama, and "am I wrong?" debates.',
     array['General Public'],
@@ -122,9 +122,9 @@ values
     0,
     0,
     jsonb_build_object(
-      'welcome_copy', 'Welcome to The Drama Room â€” storytime, tea, and opinions, without naming names. Keep stories anonymous and respectful.',
+      'welcome_copy', 'Welcome to The Drama Room — storytime, tea, and opinions, without naming names. Keep stories anonymous and respectful.',
       'rules', jsonb_build_array(
-        'Keep it anonymous â€” no full names of private individuals',
+        'Keep it anonymous — no full names of private individuals',
         'No addresses, phone numbers, workplaces, schools, or identifying details',
         'No targeted harassment, threats, or revenge posting',
         'Frame stories as your own experience or opinion',
@@ -132,7 +132,7 @@ values
       ),
       'weekly_prompt', jsonb_build_object(
         'title', 'Am I wrong for this?',
-        'body', 'Tell us the tea without naming names â€” keep people and places anonymous.',
+        'body', 'Tell us the tea without naming names — keep people and places anonymous.',
         'cta', 'Spill (no names)'
       )
     )
@@ -140,7 +140,7 @@ values
   (
     'laugh-lab',
     'Laugh Lab',
-    'ðŸ˜‚',
+    '😂',
     '#FBBF24',
     'Jokes, memes, skits, fails, parody content, funny edits, and everyday comedy.',
     array['General Public'],
@@ -149,9 +149,9 @@ values
     0,
     0,
     jsonb_build_object(
-      'welcome_copy', 'Welcome to Laugh Lab â€” skits, memes, fails, and jokes that actually land.',
+      'welcome_copy', 'Welcome to Laugh Lab — skits, memes, fails, and jokes that actually land.',
       'rules', jsonb_build_array(
-        'Be respectful â€” no harassment, threats, hate, or bullying',
+        'Be respectful — no harassment, threats, hate, or bullying',
         'No doxxing or sharing private personal information',
         'No scams, spam, or misleading money claims',
         'Keep it legal, safe, and welcoming',
@@ -167,7 +167,7 @@ values
   (
     'diy-home-glow',
     'DIY & Home Glow',
-    'ðŸ› ï¸',
+    '🛠️',
     '#34D399',
     'Home projects, decor, cleaning, organization, apartment upgrades, thrift flips, and room transformations.',
     array['General Public'],
@@ -176,9 +176,9 @@ values
     0,
     0,
     jsonb_build_object(
-      'welcome_copy', 'Welcome to DIY & Home Glow â€” small upgrades, big transformations.',
+      'welcome_copy', 'Welcome to DIY & Home Glow — small upgrades, big transformations.',
       'rules', jsonb_build_array(
-        'Be respectful â€” no harassment, threats, hate, or bullying',
+        'Be respectful — no harassment, threats, hate, or bullying',
         'No doxxing or sharing private personal information',
         'No scams, spam, or misleading money claims',
         'Keep it legal, safe, and welcoming',
@@ -194,7 +194,7 @@ values
   (
     'fandom-lounge',
     'Fandom Lounge',
-    'ðŸŒŸ',
+    '🌟',
     '#818CF8',
     'TV, movies, music, games, celebrities, fan theories, reactions, and pop-culture conversations.',
     array['General Public'],
@@ -203,9 +203,9 @@ values
     0,
     0,
     jsonb_build_object(
-      'welcome_copy', 'Welcome to Fandom Lounge â€” reactions, theories, favorites, and fandom chaos.',
+      'welcome_copy', 'Welcome to Fandom Lounge — reactions, theories, favorites, and fandom chaos.',
       'rules', jsonb_build_array(
-        'Be respectful â€” no harassment, threats, hate, or bullying',
+        'Be respectful — no harassment, threats, hate, or bullying',
         'No doxxing or sharing private personal information',
         'No scams, spam, or misleading money claims',
         'Keep it legal, safe, and welcoming',
@@ -213,7 +213,7 @@ values
       ),
       'weekly_prompt', jsonb_build_object(
         'title', 'Drop your wildest fan theory.',
-        'body', 'TV, movies, music, games â€” react, debate, and share your hot takes.',
+        'body', 'TV, movies, music, games — react, debate, and share your hot takes.',
         'cta', 'Share your take'
       )
     )
@@ -221,7 +221,7 @@ values
   (
     'creator-corner',
     'Creator Corner',
-    'ðŸŽ¥',
+    '🎥',
     '#38BDF8',
     'Creator tips, editing workflows, AI tools, prompts, behind-the-scenes posts, setups, and growth advice.',
     array['General Public'],
@@ -230,9 +230,9 @@ values
     0,
     0,
     jsonb_build_object(
-      'welcome_copy', 'Welcome to Creator Corner â€” for creators building better content.',
+      'welcome_copy', 'Welcome to Creator Corner — for creators building better content.',
       'rules', jsonb_build_array(
-        'Be respectful â€” no harassment, threats, hate, or bullying',
+        'Be respectful — no harassment, threats, hate, or bullying',
         'No doxxing or sharing private personal information',
         'No scams, spam, or misleading money claims',
         'Keep it legal, safe, and welcoming',
@@ -248,7 +248,7 @@ values
   (
     'travel-mode',
     'Travel Mode',
-    'âœˆï¸',
+    '✈️',
     '#2DD4BF',
     'Trips, beaches, cruises, road trips, hidden gems, local recommendations, and travel stories.',
     array['General Public'],
@@ -257,9 +257,9 @@ values
     0,
     0,
     jsonb_build_object(
-      'welcome_copy', 'Welcome to Travel Mode â€” trips, hidden gems, and places worth saving.',
+      'welcome_copy', 'Welcome to Travel Mode — trips, hidden gems, and places worth saving.',
       'rules', jsonb_build_array(
-        'Be respectful â€” no harassment, threats, hate, or bullying',
+        'Be respectful — no harassment, threats, hate, or bullying',
         'No doxxing or sharing private personal information',
         'No scams, spam, or misleading money claims',
         'Keep it legal, safe, and welcoming',
@@ -267,7 +267,7 @@ values
       ),
       'weekly_prompt', jsonb_build_object(
         'title', 'Best place I visited this year.',
-        'body', 'Share a photo and a tip â€” beaches, road trips, or hidden gems in your city.',
+        'body', 'Share a photo and a tip — beaches, road trips, or hidden gems in your city.',
         'cta', 'Share your trip'
       )
     )
@@ -275,7 +275,7 @@ values
   (
     'money-moves',
     'Money Moves',
-    'ðŸ’¸',
+    '💸',
     '#4ADE80',
     'Budgeting, saving, side hustles, small business wins, financial goals, and money lessons.',
     array['General Public'],
@@ -284,17 +284,17 @@ values
     0,
     0,
     jsonb_build_object(
-      'welcome_copy', 'Welcome to Money Moves â€” save smarter, earn better, and share the lessons. Shared for discussion only, not financial advice.',
+      'welcome_copy', 'Welcome to Money Moves — save smarter, earn better, and share the lessons. Shared for discussion only, not financial advice.',
       'rules', jsonb_build_array(
         'No guaranteed income or investment claims',
         'No scams, crypto pumps, or requests for money',
         'No suspicious links or financial deception',
-        'Shared for discussion only â€” not financial advice',
+        'Shared for discussion only — not financial advice',
         'Follow PulseVerse community guidelines'
       ),
       'weekly_prompt', jsonb_build_object(
         'title', 'Money lesson I wish I learned earlier.',
-        'body', 'Budget wins, side hustles, and money lessons â€” discussion only, not financial advice.',
+        'body', 'Budget wins, side hustles, and money lessons — discussion only, not financial advice.',
         'cta', 'Share a lesson'
       )
     )
@@ -302,7 +302,7 @@ values
   (
     'cozy-corner',
     'Cozy Corner',
-    'â˜•',
+    '☕',
     '#A78BFA',
     'Books, coffee, reset days, comfort routines, quiet moments, soft living, and relaxing content.',
     array['General Public'],
@@ -311,9 +311,9 @@ values
     0,
     0,
     jsonb_build_object(
-      'welcome_copy', 'Welcome to Cozy Corner â€” comfort content, calm routines, and cozy resets.',
+      'welcome_copy', 'Welcome to Cozy Corner — comfort content, calm routines, and cozy resets.',
       'rules', jsonb_build_array(
-        'Be respectful â€” no harassment, threats, hate, or bullying',
+        'Be respectful — no harassment, threats, hate, or bullying',
         'No doxxing or sharing private personal information',
         'No scams, spam, or misleading money claims',
         'Keep it legal, safe, and welcoming',
@@ -329,7 +329,7 @@ values
   (
     'glow-up-garage',
     'Glow Up Garage',
-    'âœ¨',
+    '✨',
     '#E879F9',
     'Personal transformations, fitness journeys, style upgrades, room makeovers, cars, hair, makeup, and progress videos.',
     array['General Public'],
@@ -338,9 +338,9 @@ values
     0,
     0,
     jsonb_build_object(
-      'welcome_copy', 'Welcome to Glow Up Garage â€” before, after, and everything in between.',
+      'welcome_copy', 'Welcome to Glow Up Garage — before, after, and everything in between.',
       'rules', jsonb_build_array(
-        'Be respectful â€” no harassment, threats, hate, or bullying',
+        'Be respectful — no harassment, threats, hate, or bullying',
         'No doxxing or sharing private personal information',
         'No scams, spam, or misleading money claims',
         'Keep it legal, safe, and welcoming',
@@ -348,7 +348,7 @@ values
       ),
       'weekly_prompt', jsonb_build_object(
         'title', 'Before and after reveal.',
-        'body', 'Fitness, style, room makeovers, or progress check-ins â€” show what changed.',
+        'body', 'Fitness, style, room makeovers, or progress check-ins — show what changed.',
         'cta', 'Share your progress'
       )
     )
@@ -362,5 +362,3 @@ on conflict (slug) do update set
   onboarding_topics = excluded.onboarding_topics,
   featured_order = excluded.featured_order,
   metadata = excluded.metadata;
-
-

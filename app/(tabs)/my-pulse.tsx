@@ -40,6 +40,10 @@ export default function MyPulseTabScreen() {
   /** True while the self-heal direct fetch is in flight. */
   const [localFetching, setLocalFetching] = useState(false);
 
+  useEffect(() => {
+    if (!authUser) setLocalProfile(null);
+  }, [authUser]);
+
   const handleRetryProfile = useCallback(async () => {
     setRetrying(true);
     try {
@@ -148,7 +152,7 @@ export default function MyPulseTabScreen() {
 
   if (!authUser) {
     return (
-      <PVPageBackground style={{ flex: 1 }}>
+      <PVPageBackground themed style={{ flex: 1 }}>
         <View style={gateStyles.wrap}>
           <Text style={gateStyles.title}>Sign in to view My Pulse</Text>
           <Text style={gateStyles.sub}>Your profile, My Pulse updates, and uploads sync after you log in.</Text>
@@ -171,7 +175,7 @@ export default function MyPulseTabScreen() {
       return <LoadingState />;
     }
     return (
-      <PVPageBackground style={{ flex: 1 }}>
+      <PVPageBackground themed style={{ flex: 1 }}>
         <View style={gateStyles.wrap}>
           <Text style={gateStyles.title}>Couldn’t load your profile</Text>
           <Text style={gateStyles.sub}>

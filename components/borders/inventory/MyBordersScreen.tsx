@@ -18,10 +18,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { colors, borderRadius, layout, typography, pulseverse, semantic, gradients, shadows } from '@/theme';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { PVPageBackground } from '@/components/pv/PVPageBackground';
+import { createBorderVaultThemeStyles } from '@/theme/appThemeSemantics';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/ui/Toast';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useOwnedBorderEntries } from '@/hooks/useOwnedBorderEntries';
+import { useThemePackEntitlements } from '@/hooks/useThemePackEntitlements';
+import { useEnsureThemePackAssets } from '@/hooks/useEnsureThemePackAssets';
 import { useEquipBorderMutation, useShopInventoryState } from '@/hooks/useShopEconomy';
 import { useBorderCollectionsMap } from '@/hooks/useBorderCollectionsMap';
 import { BorderDetailModal } from '@/components/shop/border/BorderDetailModal';
@@ -53,6 +58,10 @@ import { compactSourceLabel } from '@/lib/shop/borderDisplayModel';
 import type { BorderSourceType } from '@/lib/shop/borderCatalogTaxonomy';
 import { BORDER_CATEGORY_LABELS, type BorderCategory } from '@/lib/borders/category';
 import { resolveShopBorderFrameSlug, pulseFrameStyleForShopBorder } from '@/lib/borders/frameSlug';
+import {
+  isPulseBorderTileEquipped,
+  isShopBorderTileEquipped,
+} from '@/lib/borders/activeEquippedBorder';
 
 const SCREEN_W = Dimensions.get('window').width;
 const SCREEN_H = Dimensions.get('window').height;
@@ -115,9 +124,11 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const showToast = useToast((s) => s.show);
-  const { user: authUser, profile } = useAuth();
+  const { user: authUser, profile, refreshProfile } = useAuth();
   const userId = authUser?.id;
   const params = useLocalSearchParams<{ collectionId?: string }>();
+  const { ownedPackKeys } = useThemePackEntitlements();
+  useEnsureThemePackAssets(userId, ownedPackKeys);
 
   const invState = useShopInventoryState(userId);
   const { entries, isLoading: entriesLoading, refetch } = useOwnedBorderEntries(userId);
@@ -159,13 +170,14 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
   const avatarUrlForVault = profile?.avatarUrl?.trim() ? profile.avatarUrl.trim() : '';
 
   const isShopEntryEquipped = useCallback(
-    (entry: OwnedBorderEntry) => {
-      if (equippedShopItemId === entry.item.id) return true;
-      if (!selectedPulseFrameSlug) return false;
-      const mirroredSlug = resolveShopBorderFrameSlug(entry.item);
-      return mirroredSlug !== null && mirroredSlug === selectedPulseFrameSlug;
-    },
-    [equippedShopItemId, selectedPulseFrameSlug],
+    (entry: OwnedBorderEntry) =>
+      isShopBorderTileEquipped(
+        entry,
+        equippedShopItemId,
+        selectedPulseFrameSlug,
+        selectedPulseFrameId,
+      ),
+    [equippedShopItemId, selectedPulseFrameSlug, selectedPulseFrameId],
   );
 
   const merged = useMemo(() => buildVaultRows(entries, pulseEarned), [entries, pulseEarned]);
@@ -200,6 +212,9 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
 
   const advancedCount = countActiveAdvancedFilters(filter);
 
+  const { currentTheme: theme } = useAppTheme();
+  const ui = useMemo(() => createBorderVaultThemeStyles(theme), [theme]);
+
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     try {
@@ -220,11 +235,12 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
       showToast('Border equipped', 'success');
       if (userId) {
         await queryClient.invalidateQueries({ queryKey: ['pulseAvatarFramesEarned', userId] });
+        await queryClient.invalidateQueries({ queryKey: shopKeys.inventory(userId) });
       }
-      onInventoryChanged?.();
+      await refreshProfile();
       setDetail(null);
     },
-    [equipMut, showToast, onInventoryChanged],
+    [equipMut, showToast, queryClient, userId, refreshProfile],
   );
 
   const handleEquipPulse = useCallback(
@@ -237,7 +253,7 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
         showToast(frameId ? 'Border equipped' : 'Using classic teal ring', 'success');
         await queryClient.invalidateQueries({ queryKey: ['pulseAvatarFramesEarned', userId] });
         await queryClient.invalidateQueries({ queryKey: shopKeys.inventory(userId) });
-        onInventoryChanged?.();
+        await refreshProfile();
         setPulseDetail(null);
       } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : 'Could not update border';
@@ -246,7 +262,7 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
         setApplyingPulse(false);
       }
     },
-    [userId, queryClient, showToast, onInventoryChanged],
+    [userId, queryClient, showToast, refreshProfile],
   );
 
   const collectionOptions = useMemo(() => {
@@ -263,11 +279,11 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
     return (
       <TouchableOpacity
         key={k}
-        style={[styles.chip, on && styles.chipOn]}
+        style={[styles.chip, ui.chip, on && ui.chipOn]}
         onPress={() => setSort(k)}
         activeOpacity={0.88}
       >
-        <Text style={styles.chipText}>{SORT_LABELS[k]}</Text>
+        <Text style={[styles.chipText, on ? ui.chipTextOn : ui.chipText]}>{SORT_LABELS[k]}</Text>
       </TouchableOpacity>
     );
   };
@@ -276,11 +292,11 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
     const on = filter.ownership === o;
     return (
       <TouchableOpacity
-        style={[styles.chip, on && styles.chipOn]}
+        style={[styles.chip, ui.chip, on && ui.chipOn]}
         onPress={() => setFilter((f) => ({ ...f, ownership: o }))}
         activeOpacity={0.88}
       >
-        <Text style={styles.chipText}>{label}</Text>
+        <Text style={[styles.chipText, on ? ui.chipTextOn : ui.chipText]}>{label}</Text>
       </TouchableOpacity>
     );
   };
@@ -304,14 +320,14 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
     <>
       <View style={styles.heroFrame}>
         <LinearGradient
-          colors={['rgba(22,78,99,0.35)', 'rgba(15,23,42,0.97)', 'rgba(2,6,23,0.98)']}
+          colors={[...ui.heroGradient]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={styles.heroShell}
+          style={[styles.heroShell, ui.heroShell]}
         >
-          <View style={styles.heroGlow} pointerEvents="none" />
-          <Text style={styles.heroKicker}>Showcase</Text>
-          <Text style={styles.heroEyebrow}>Live on your pulse</Text>
+          <View style={[styles.heroGlow, ui.heroGlow]} pointerEvents="none" />
+          <Text style={[styles.heroKicker, { color: theme.warning }]}>Showcase</Text>
+          <Text style={[styles.heroEyebrow, ui.heroEyebrow]}>Live on your pulse</Text>
           {showPulseHero && profile?.pulseAvatarFrame ? (
             <>
               <AvatarDisplay
@@ -321,9 +337,9 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
                 ringColor={colors.primary.teal}
                 pulseFrame={pulseFrameFromUser(profile.pulseAvatarFrame)}
               />
-              <Text style={[styles.heroName, { marginTop: 14 }]}>{profile.pulseAvatarFrame.label}</Text>
+              <Text style={[styles.heroName, ui.heroName, { marginTop: 14 }]}>{profile.pulseAvatarFrame.label}</Text>
               {profile.pulseAvatarFrame.subtitle ? (
-                <Text style={styles.heroCollection}>{profile.pulseAvatarFrame.subtitle}</Text>
+                <Text style={[styles.heroCollection, ui.heroCollection]}>{profile.pulseAvatarFrame.subtitle}</Text>
               ) : null}
               <View style={{ alignItems: 'center', marginTop: 10 }}>
                 <RarityTierBadge tier={profile.pulseAvatarFrame.rarityTier} emphasized />
@@ -333,18 +349,18 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
                   {profile.pulseAvatarFrame.acquisitionTag}
                 </Text>
               ) : (
-                <Text style={[styles.heroCollectionLabel, { marginTop: 12 }]}>Prize / reward ring</Text>
+                <Text style={[styles.heroCollectionLabel, ui.heroCollectionLabel, { marginTop: 12 }]}>Prize / reward ring</Text>
               )}
               <TouchableOpacity
-                style={styles.heroCta}
+                style={[styles.heroCta, ui.heroCta]}
                 onPress={() => {
                   setFilter((f) => ({ ...f, ownership: 'all' }));
                   void Haptics.selectionAsync();
                 }}
                 activeOpacity={0.88}
               >
-                <Text style={styles.heroCtaText}>Change active border</Text>
-                <Ionicons name="swap-horizontal" size={18} color="#A5F3FC" />
+                <Text style={[styles.heroCtaText, ui.heroCtaText]}>Change active border</Text>
+                <Ionicons name="swap-horizontal" size={18} color={theme.primary} />
               </TouchableOpacity>
             </>
           ) : equippedEntry ? (
@@ -356,18 +372,18 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
                 ringColor={ringPreviewColor(equippedEntry.item)}
                 pulseFrame={pulseFrameStyleForShopBorder(equippedEntry.item)}
               />
-              <Text style={styles.heroName}>{equippedEntry.item.name}</Text>
+              <Text style={[styles.heroName, ui.heroName]}>{equippedEntry.item.name}</Text>
               {equippedEntry.collectionName ? (
-                <Text style={styles.heroCollectionLabel}>Collection</Text>
+                <Text style={[styles.heroCollectionLabel, ui.heroCollectionLabel]}>Collection</Text>
               ) : null}
               {equippedEntry.collectionName ? (
-                <Text style={styles.heroCollection}>{equippedEntry.collectionName}</Text>
+                <Text style={[styles.heroCollection, ui.heroCollection]}>{equippedEntry.collectionName}</Text>
               ) : null}
               <View style={styles.heroBadgeRow}>
                 <BorderRarityBadge item={equippedEntry.item} emphasized />
                 {compactSourceLabel(equippedEntry.item.source_type) ? (
-                  <View style={styles.heroSrcPill}>
-                    <Text style={styles.heroSrcPillText}>
+                  <View style={[styles.heroSrcPill, ui.heroSrcPill]}>
+                    <Text style={[styles.heroSrcPillText, ui.heroSrcPillText]}>
                       {compactSourceLabel(equippedEntry.item.source_type)}
                     </Text>
                   </View>
@@ -375,38 +391,38 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
               </View>
               <BorderCompactMetaRow item={equippedEntry.item} compact />
               <TouchableOpacity
-                style={styles.heroCta}
+                style={[styles.heroCta, ui.heroCta]}
                 onPress={() => {
                   setFilter((f) => ({ ...f, ownership: 'unequipped' }));
                   void Haptics.selectionAsync();
                 }}
                 activeOpacity={0.88}
               >
-                <Text style={styles.heroCtaText}>Change active border</Text>
-                <Ionicons name="swap-horizontal" size={18} color="#A5F3FC" />
+                <Text style={[styles.heroCtaText, ui.heroCtaText]}>Change active border</Text>
+                <Ionicons name="swap-horizontal" size={18} color={theme.primary} />
               </TouchableOpacity>
             </>
           ) : !hasAnyBorders && !isLoading ? (
             <View style={styles.heroEmpty}>
-              <View style={styles.emptyOrb}>
-                <Ionicons name="diamond-outline" size={32} color="rgba(34,211,238,0.55)" />
+              <View style={[styles.emptyOrb, ui.emptyOrb]}>
+                <Ionicons name="diamond-outline" size={32} color={`${theme.primary}8C`} />
               </View>
-              <Text style={styles.heroEmptyTitle}>Nothing equipped</Text>
-              <Text style={styles.heroEmptySub}>
+              <Text style={[styles.heroEmptyTitle, ui.text]}>Nothing equipped</Text>
+              <Text style={[styles.heroEmptySub, ui.textMuted]}>
                 Crown your avatar with a border—everyone sees it on My Pulse.
               </Text>
               <TouchableOpacity
-                style={styles.heroPrimaryBtn}
+                style={[styles.heroPrimaryBtn, ui.primaryBtn]}
                 onPress={() => router.push({ pathname: '/pulse-shop', params: { tab: 'borders' } } as any)}
                 activeOpacity={0.88}
               >
-                <Text style={styles.heroPrimaryBtnText}>Discover borders</Text>
+                <Text style={[styles.heroPrimaryBtnText, ui.primaryBtnText]}>Discover borders</Text>
               </TouchableOpacity>
             </View>
           ) : isLoading && !hasAnyBorders ? (
             <View style={styles.heroEmpty}>
-              <ActivityIndicator color={semantic.accentCyan} />
-              <Text style={styles.heroEmptySub}>Loading your borders…</Text>
+              <ActivityIndicator color={theme.primary} />
+              <Text style={[styles.heroEmptySub, ui.textMuted]}>Loading your borders…</Text>
             </View>
           ) : (
             <View style={[styles.heroEmpty, { paddingTop: 8 }]}>
@@ -414,10 +430,10 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
                 size={108}
                 avatarUrl={avatarUrlForVault}
                 prioritizeRemoteAvatar
-                ringColor={colors.primary.teal}
+                ringColor={theme.primary}
               />
-              <Text style={[styles.heroName, { marginTop: 14 }]}>Classic teal</Text>
-              <Text style={[styles.heroEmptySub, { marginTop: 6 }]}>
+              <Text style={[styles.heroName, ui.heroName, { marginTop: 14 }]}>Classic teal</Text>
+              <Text style={[styles.heroEmptySub, ui.textMuted, { marginTop: 6 }]}>
                 Default ring — pick any Shop or prize border below.
               </Text>
             </View>
@@ -426,46 +442,46 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
       </View>
 
       <LinearGradient
-        colors={['rgba(30,58,95,0.5)', 'rgba(15,23,42,0.9)']}
+        colors={[...ui.statsGradient]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={styles.statsRow}
+        style={[styles.statsRow, ui.statsRow]}
       >
         <View style={styles.statCell}>
-          <Text style={styles.statValue}>{stats.totalOwned}</Text>
-          <Text style={styles.statLabel}>Owned</Text>
+          <Text style={[styles.statValue, ui.text]}>{stats.totalOwned}</Text>
+          <Text style={[styles.statLabel, ui.textMuted]}>Owned</Text>
         </View>
-        <View style={styles.statDivider} />
+        <View style={[styles.statDivider, ui.statDivider]} />
         <View style={styles.statCell}>
-          <Text style={styles.statValue}>{stats.collectionCount}</Text>
-          <Text style={styles.statLabel}>Sets</Text>
+          <Text style={[styles.statValue, ui.text]}>{stats.collectionCount}</Text>
+          <Text style={[styles.statLabel, ui.textMuted]}>Sets</Text>
         </View>
-        <View style={styles.statDivider} />
+        <View style={[styles.statDivider, ui.statDivider]} />
         <View style={styles.statCell}>
-          <Text style={styles.statValue}>{stats.animatedCount}</Text>
-          <Text style={styles.statLabel}>Motion</Text>
+          <Text style={[styles.statValue, ui.text]}>{stats.animatedCount}</Text>
+          <Text style={[styles.statLabel, ui.textMuted]}>Motion</Text>
         </View>
-        <View style={styles.statDivider} />
+        <View style={[styles.statDivider, ui.statDivider]} />
         <View style={styles.statCell}>
-          <Text style={styles.statValue}>{stats.legacyCount}</Text>
-          <Text style={styles.statLabel}>Heritage</Text>
+          <Text style={[styles.statValue, ui.text]}>{stats.legacyCount}</Text>
+          <Text style={[styles.statLabel, ui.textMuted]}>Heritage</Text>
         </View>
       </LinearGradient>
 
       <View style={styles.sectionLabelRow}>
         <View>
-          <Text style={styles.sectionKicker}>Scope</Text>
-          <Text style={styles.sectionTitle}>Vault</Text>
+          <Text style={[styles.sectionKicker, ui.sectionKicker]}>Scope</Text>
+          <Text style={[styles.sectionTitle, ui.sectionTitle]}>Vault</Text>
         </View>
-        <TouchableOpacity onPress={() => setFilterSheetOpen(true)} style={styles.filterFab} activeOpacity={0.88}>
+        <TouchableOpacity onPress={() => setFilterSheetOpen(true)} style={[styles.filterFab, ui.filterFab]} activeOpacity={0.88}>
           <LinearGradient
-            colors={['rgba(34,211,238,0.35)', 'rgba(99,102,241,0.25)']}
+            colors={[...ui.filterFabGradient]}
             style={styles.filterFabGrad}
           >
-            <Ionicons name="options-outline" size={20} color="#E0F2FE" />
+            <Ionicons name="options-outline" size={20} color={theme.text} />
             {advancedCount > 0 ? (
-              <View style={styles.filterBadge}>
-                <Text style={styles.filterBadgeText}>{advancedCount}</Text>
+              <View style={[styles.filterBadge, ui.filterBadge]}>
+                <Text style={[styles.filterBadgeText, ui.filterBadgeText]}>{advancedCount}</Text>
               </View>
             ) : null}
           </LinearGradient>
@@ -477,31 +493,31 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
         {ownershipChip('unequipped', 'Vault')}
       </ScrollView>
 
-      <Text style={styles.sectionKicker}>Category</Text>
+      <Text style={[styles.sectionKicker, ui.sectionKicker]}>Category</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipScroll}>
         <TouchableOpacity
-          style={[styles.chip, !filter.category && styles.chipOn]}
+          style={[styles.chip, ui.chip, !filter.category && ui.chipOn]}
           onPress={() => setFilter((f) => ({ ...f, category: null }))}
           activeOpacity={0.88}
         >
-          <Text style={styles.chipText}>All</Text>
+          <Text style={[styles.chipText, !filter.category ? ui.chipTextOn : ui.chipText]}>All</Text>
         </TouchableOpacity>
         {QUICK_CATEGORIES.map((cat) => {
           const on = filter.category === cat;
           return (
             <TouchableOpacity
               key={cat}
-              style={[styles.chip, on && styles.chipOn]}
+              style={[styles.chip, ui.chip, on && ui.chipOn]}
               onPress={() => setFilter((f) => ({ ...f, category: on ? null : cat }))}
               activeOpacity={0.88}
             >
-              <Text style={styles.chipText}>{BORDER_CATEGORY_LABELS[cat]}</Text>
+              <Text style={[styles.chipText, on ? ui.chipTextOn : ui.chipText]}>{BORDER_CATEGORY_LABELS[cat]}</Text>
             </TouchableOpacity>
           );
         })}
       </ScrollView>
 
-      <Text style={styles.sectionKicker}>Arrange</Text>
+      <Text style={[styles.sectionKicker, ui.sectionKicker]}>Arrange</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipScroll}>
         {renderSortChip('equipped_first')}
         {renderSortChip('recent')}
@@ -511,8 +527,8 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
         {renderSortChip('season_newest')}
       </ScrollView>
 
-      <View style={styles.vaultRule} />
-      <Text style={styles.gridHeading}>In your collection</Text>
+      <View style={[styles.vaultRule, ui.vaultRule]} />
+      <Text style={[styles.gridHeading, ui.gridHeading]}>In your collection</Text>
     </>
   );
 
@@ -538,11 +554,11 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
           ) : (
             <PulseFrameInventoryTile
               earned={row.earned}
-              equipped={selectedPulseFrameId === row.earned.frame.id}
+              equipped={isPulseBorderTileEquipped(row.earned.frame.id, selectedPulseFrameId)}
               avatarUrl={avatarUrlForVault}
               onPress={() => openPulseDetail(row.earned)}
               onEquipPress={
-                selectedPulseFrameId === row.earned.frame.id
+                isPulseBorderTileEquipped(row.earned.frame.id, selectedPulseFrameId)
                   ? undefined
                   : () => void handleEquipPulse(row.earned.frame.id)
               }
@@ -555,15 +571,15 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
 
   const filterEmptyBlock = (
     <View style={styles.filterEmpty}>
-      <View style={styles.emptyOrb}>
-        <Ionicons name="funnel-outline" size={28} color="rgba(34,211,238,0.45)" />
+      <View style={[styles.emptyOrb, ui.emptyOrb]}>
+        <Ionicons name="funnel-outline" size={28} color={`${theme.primary}73`} />
       </View>
-      <Text style={styles.filterEmptyTitle}>Nothing in this view</Text>
-      <Text style={styles.filterEmptySub}>
+      <Text style={[styles.filterEmptyTitle, ui.text]}>Nothing in this view</Text>
+      <Text style={[styles.filterEmptySub, ui.textMuted]}>
         Loosen a filter or reset—the rest of your vault is still there.
       </Text>
-      <TouchableOpacity style={styles.heroPrimaryBtn} onPress={() => setFilter(defaultInventoryFilterState())}>
-        <Text style={styles.heroPrimaryBtnText}>Clear filters</Text>
+      <TouchableOpacity style={[styles.heroPrimaryBtn, ui.primaryBtn]} onPress={() => setFilter(defaultInventoryFilterState())}>
+        <Text style={[styles.heroPrimaryBtnText, ui.primaryBtnText]}>Clear filters</Text>
       </TouchableOpacity>
     </View>
   );
@@ -572,44 +588,46 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
     if (embedded) {
       return (
         <View style={styles.embeddedGate}>
-          <Text style={styles.embeddedGateText}>Sign in to manage Pulse Shop borders.</Text>
+          <Text style={[styles.embeddedGateText, ui.embeddedGateText]}>Sign in to manage Pulse Shop borders.</Text>
         </View>
       );
     }
     return (
-      <View style={[styles.root, styles.gate, { paddingTop: insets.top }]}>
-        <Text style={styles.gateTitle}>Sign in</Text>
-        <Text style={styles.gateSub}>Your border collection syncs with your PulseVerse account.</Text>
-        <TouchableOpacity style={styles.heroPrimaryBtn} onPress={() => router.push('/auth/login')}>
-          <Text style={styles.heroPrimaryBtnText}>Go to sign in</Text>
-        </TouchableOpacity>
-      </View>
+      <PVPageBackground themed style={styles.root}>
+        <View style={[styles.gate, { paddingTop: insets.top }]}>
+          <Text style={[styles.gateTitle, ui.text]}>Sign in</Text>
+          <Text style={[styles.gateSub, ui.textMuted]}>Your border collection syncs with your PulseVerse account.</Text>
+          <TouchableOpacity style={[styles.heroPrimaryBtn, ui.primaryBtn]} onPress={() => router.push('/auth/login')}>
+            <Text style={[styles.heroPrimaryBtnText, ui.primaryBtnText]}>Go to sign in</Text>
+          </TouchableOpacity>
+        </View>
+      </PVPageBackground>
     );
   }
 
   const embeddedBody =
     isLoading && !hasAnyBorders ? (
       <View style={styles.embeddedLoading}>
-        <ActivityIndicator size="small" color={semantic.accentCyan} />
-        <Text style={styles.embeddedLoadingHint}>Opening your vault…</Text>
+        <ActivityIndicator size="small" color={theme.primary} />
+        <Text style={[styles.embeddedLoadingHint, ui.loadingHint]}>Opening your vault…</Text>
       </View>
     ) : !hasAnyBorders ? (
       <>
         {headerBlock}
-        <View style={styles.emptyCard}>
-          <Ionicons name="sparkles-outline" size={44} color="rgba(34,211,238,0.45)" />
-          <Text style={styles.emptyTitle}>No borders yet</Text>
-          <Text style={styles.emptyBody}>
+        <View style={[styles.emptyCard, ui.emptyCard]}>
+          <Ionicons name="sparkles-outline" size={44} color={`${theme.primary}73`} />
+          <Text style={[styles.emptyTitle, ui.text]}>No borders yet</Text>
+          <Text style={[styles.emptyBody, ui.textMuted]}>
             Earn borders through rewards, events, and the Pulse Shop. Your trophies will appear here.
           </Text>
           <TouchableOpacity
-            style={styles.heroPrimaryBtn}
+            style={[styles.heroPrimaryBtn, ui.primaryBtn]}
             onPress={() => router.push({ pathname: '/pulse-shop', params: { tab: 'borders' } } as any)}
           >
-            <Text style={styles.heroPrimaryBtnText}>Browse Pulse Shop</Text>
+            <Text style={[styles.heroPrimaryBtnText, ui.primaryBtnText]}>Browse Pulse Shop</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.textLink} onPress={() => router.push('/(tabs)/create' as any)}>
-            <Text style={styles.textLinkText}>Explore create & rewards</Text>
+            <Text style={[styles.textLinkText, ui.textLink]}>Explore create & rewards</Text>
           </TouchableOpacity>
         </View>
       </>
@@ -633,7 +651,7 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
         }
         ownership={{
           owned: true,
-          equipped: detail ? equippedShopItemId === detail.item.id : false,
+          equipped: detail ? isShopEntryEquipped(detail) : false,
           inventoryRowId: detail?.inventory.id,
         }}
         isWeb={false}
@@ -665,12 +683,12 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
         transparent
         onRequestClose={() => !applyingPulse && setPulseDetail(null)}
       >
-        <Pressable style={styles.pulseModalBackdrop} onPress={() => !applyingPulse && setPulseDetail(null)}>
-          <Pressable style={[styles.pulseDetailSheet, { paddingBottom: insets.bottom + 16 }]} onPress={(e) => e.stopPropagation()}>
+        <Pressable style={[styles.pulseModalBackdrop, ui.pulseModalBackdrop]} onPress={() => !applyingPulse && setPulseDetail(null)}>
+          <Pressable style={[styles.pulseDetailSheet, ui.pulseDetailSheet, { paddingBottom: insets.bottom + 16 }]} onPress={(e) => e.stopPropagation()}>
             <View style={styles.pulseDetailHeader}>
-              <Text style={styles.pulseDetailTitle}>Prize border</Text>
+              <Text style={[styles.pulseDetailTitle, ui.pulseDetailTitle]}>Prize border</Text>
               <TouchableOpacity onPress={() => !applyingPulse && setPulseDetail(null)} hitSlop={12}>
-                <Ionicons name="close" size={26} color={colors.dark.text} />
+                <Ionicons name="close" size={26} color={theme.text} />
               </TouchableOpacity>
             </View>
             {pulseDetail ? (
@@ -684,40 +702,40 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
                     pulseFrame={pulseFrameFromUser(pulseDetail.frame)}
                   />
                 </View>
-                <Text style={styles.pulseDetailName}>{pulseDetail.frame.label}</Text>
+                <Text style={[styles.pulseDetailName, ui.pulseDetailName]}>{pulseDetail.frame.label}</Text>
                 {pulseDetail.frame.subtitle ? (
-                  <Text style={styles.pulseDetailSub}>{pulseDetail.frame.subtitle}</Text>
+                  <Text style={[styles.pulseDetailSub, ui.pulseDetailSub]}>{pulseDetail.frame.subtitle}</Text>
                 ) : null}
                 <View style={{ alignItems: 'center', marginTop: 12 }}>
                   <RarityTierBadge tier={pulseDetail.frame.rarityTier} emphasized />
                 </View>
                 {pulseDetail.frame.acquisitionTag ? (
-                  <Text style={styles.pulseDetailTag}>{pulseDetail.frame.acquisitionTag}</Text>
+                  <Text style={[styles.pulseDetailTag, ui.pulseDetailTag]}>{pulseDetail.frame.acquisitionTag}</Text>
                 ) : null}
                 {selectedPulseFrameId === pulseDetail.frame.id ? (
                   <View style={styles.pulseDetailEquippedPill}>
-                    <Ionicons name="checkmark-circle" size={18} color="#86EFAC" />
-                    <Text style={styles.pulseDetailEquippedText}>Currently equipped</Text>
+                    <Ionicons name="checkmark-circle" size={18} color={theme.success} />
+                    <Text style={[styles.pulseDetailEquippedText, ui.text]}>Currently equipped</Text>
                   </View>
                 ) : (
                   <TouchableOpacity
-                    style={styles.pulseDetailPrimary}
+                    style={[styles.pulseDetailPrimary, ui.pulseDetailPrimary]}
                     onPress={() => void handleEquipPulse(pulseDetail.frame.id)}
                     disabled={applyingPulse}
                     activeOpacity={0.88}
                   >
-                    <Text style={styles.pulseDetailPrimaryText}>Equip this border</Text>
+                    <Text style={[styles.pulseDetailPrimaryText, ui.pulseDetailPrimaryText]}>Equip this border</Text>
                   </TouchableOpacity>
                 )}
                 <TouchableOpacity
-                  style={styles.pulseDetailGhost}
+                  style={[styles.pulseDetailGhost, ui.pulseDetailGhost]}
                   onPress={() => void handleEquipPulse(null)}
                   disabled={applyingPulse}
                   activeOpacity={0.88}
                 >
-                  <Text style={styles.pulseDetailGhostText}>Use classic teal instead</Text>
+                  <Text style={[styles.pulseDetailGhostText, ui.pulseDetailGhostText]}>Use classic teal instead</Text>
                 </TouchableOpacity>
-                {applyingPulse ? <ActivityIndicator color={semantic.accentCyan} style={{ marginTop: 12 }} /> : null}
+                {applyingPulse ? <ActivityIndicator color={theme.primary} style={{ marginTop: 12 }} /> : null}
               </>
             ) : null}
           </Pressable>
@@ -725,136 +743,136 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
       </Modal>
 
       <Modal visible={filterSheetOpen} animationType="slide" transparent onRequestClose={() => setFilterSheetOpen(false)}>
-        <View style={styles.sheetBackdrop}>
+        <View style={[styles.sheetBackdrop, ui.sheetBackdrop]}>
           <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setFilterSheetOpen(false)} />
-          <View style={styles.filterSheet}>
+          <View style={[styles.filterSheet, ui.sheet]}>
             <View style={styles.sheetGrab}>
-              <View style={styles.sheetGrabBar} />
+              <View style={[styles.sheetGrabBar, { backgroundColor: theme.divider }]} />
             </View>
-            <Text style={styles.sheetTitle}>Refine vault</Text>
-            <Text style={styles.sheetSubtitle}>Narrow by set, rarity, origin, and more.</Text>
+            <Text style={[styles.sheetTitle, ui.sheetTitle]}>Refine vault</Text>
+            <Text style={[styles.sheetSubtitle, ui.sheetSubtitle]}>Narrow by set, rarity, origin, and more.</Text>
             <ScrollView
               style={styles.sheetScroll}
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.sheetScrollContent}
             >
-              <Text style={styles.pickerSection}>Collection</Text>
+              <Text style={[styles.pickerSection, ui.pickerSection]}>Collection</Text>
               {collectionOptions.map((opt) => (
                 <TouchableOpacity
                   key={String(opt.key)}
-                  style={[styles.optionRow, filter.collectionKey === opt.key && styles.optionRowOn]}
+                  style={[styles.optionRow, ui.optionRow, filter.collectionKey === opt.key && ui.optionRowOn]}
                   onPress={() => setFilter((f) => ({ ...f, collectionKey: opt.key }))}
                 >
-                  <Text style={styles.optionText}>{opt.label}</Text>
+                  <Text style={[styles.optionText, ui.optionText]}>{opt.label}</Text>
                   {filter.collectionKey === opt.key ? (
-                    <Ionicons name="checkmark-circle" size={20} color="#22D3EE" />
+                    <Ionicons name="checkmark-circle" size={20} color={theme.primary} />
                   ) : null}
                 </TouchableOpacity>
               ))}
 
-              <Text style={styles.pickerSection}>Rarity</Text>
+              <Text style={[styles.pickerSection, ui.pickerSection]}>Rarity</Text>
               <View style={styles.pickerWrap}>
                 <TouchableOpacity
-                  style={[styles.pill, !filter.rarity && styles.pillOn]}
+                  style={[styles.pill, ui.pill, !filter.rarity && ui.pillOn]}
                   onPress={() => setFilter((f) => ({ ...f, rarity: null }))}
                 >
-                  <Text style={styles.pillText}>Any</Text>
+                  <Text style={[styles.pillText, ui.pillText]}>Any</Text>
                 </TouchableOpacity>
                 {RARITIES.map((r) => (
                   <TouchableOpacity
                     key={r}
-                    style={[styles.pill, filter.rarity === r && styles.pillOn]}
+                    style={[styles.pill, ui.pill, filter.rarity === r && ui.pillOn]}
                     onPress={() => setFilter((f) => ({ ...f, rarity: r }))}
                   >
-                    <Text style={styles.pillText}>{r.charAt(0).toUpperCase() + r.slice(1)}</Text>
+                    <Text style={[styles.pillText, ui.pillText]}>{r.charAt(0).toUpperCase() + r.slice(1)}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
 
-              <Text style={styles.pickerSection}>Source</Text>
+              <Text style={[styles.pickerSection, ui.pickerSection]}>Source</Text>
               <View style={styles.pickerWrap}>
                 <TouchableOpacity
-                  style={[styles.pill, !filter.source && styles.pillOn]}
+                  style={[styles.pill, ui.pill, !filter.source && ui.pillOn]}
                   onPress={() => setFilter((f) => ({ ...f, source: null }))}
                 >
-                  <Text style={styles.pillText}>Any</Text>
+                  <Text style={[styles.pillText, ui.pillText]}>Any</Text>
                 </TouchableOpacity>
                 {SOURCES.map((s) => (
                   <TouchableOpacity
                     key={s}
-                    style={[styles.pill, filter.source === s && styles.pillOn]}
+                    style={[styles.pill, ui.pill, filter.source === s && ui.pillOn]}
                     onPress={() => setFilter((f) => ({ ...f, source: s }))}
                   >
-                    <Text style={styles.pillText}>{SOURCE_FILTER_LABELS[s]}</Text>
+                    <Text style={[styles.pillText, ui.pillText]}>{SOURCE_FILTER_LABELS[s]}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
 
-              <Text style={styles.pickerSection}>Availability</Text>
+              <Text style={[styles.pickerSection, ui.pickerSection]}>Availability</Text>
               <View style={styles.pickerWrap}>
                 <TouchableOpacity
-                  style={[styles.pill, !filter.availability && styles.pillOn]}
+                  style={[styles.pill, ui.pill, !filter.availability && ui.pillOn]}
                   onPress={() => setFilter((f) => ({ ...f, availability: null }))}
                 >
-                  <Text style={styles.pillText}>Any</Text>
+                  <Text style={[styles.pillText, ui.pillText]}>Any</Text>
                 </TouchableOpacity>
                 {AVAIL.map((a) => (
                   <TouchableOpacity
                     key={a}
-                    style={[styles.pill, filter.availability === a && styles.pillOn]}
+                    style={[styles.pill, ui.pill, filter.availability === a && ui.pillOn]}
                     onPress={() => setFilter((f) => ({ ...f, availability: a }))}
                   >
-                    <Text style={styles.pillText}>{a.charAt(0).toUpperCase() + a.slice(1)}</Text>
+                    <Text style={[styles.pillText, ui.pillText]}>{a.charAt(0).toUpperCase() + a.slice(1)}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
 
-              <Text style={styles.pickerSection}>Visual tier</Text>
+              <Text style={[styles.pickerSection, ui.pickerSection]}>Visual tier</Text>
               <View style={styles.pickerWrap}>
                 <TouchableOpacity
-                  style={[styles.pill, !filter.visualTier && styles.pillOn]}
+                  style={[styles.pill, ui.pill, !filter.visualTier && ui.pillOn]}
                   onPress={() => setFilter((f) => ({ ...f, visualTier: null }))}
                 >
-                  <Text style={styles.pillText}>Any</Text>
+                  <Text style={[styles.pillText, ui.pillText]}>Any</Text>
                 </TouchableOpacity>
                 {VISUAL.map((v) => (
                   <TouchableOpacity
                     key={v}
-                    style={[styles.pill, filter.visualTier === v && styles.pillOn]}
+                    style={[styles.pill, ui.pill, filter.visualTier === v && ui.pillOn]}
                     onPress={() => setFilter((f) => ({ ...f, visualTier: v }))}
                   >
-                    <Text style={styles.pillText}>{v.charAt(0).toUpperCase() + v.slice(1)}</Text>
+                    <Text style={[styles.pillText, ui.pillText]}>{v.charAt(0).toUpperCase() + v.slice(1)}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
 
-              <Text style={styles.pickerSection}>Category</Text>
+              <Text style={[styles.pickerSection, ui.pickerSection]}>Category</Text>
               <View style={styles.pickerWrap}>
                 <TouchableOpacity
-                  style={[styles.pill, !filter.category && styles.pillOn]}
+                  style={[styles.pill, ui.pill, !filter.category && ui.pillOn]}
                   onPress={() => setFilter((f) => ({ ...f, category: null }))}
                 >
-                  <Text style={styles.pillText}>Any</Text>
+                  <Text style={[styles.pillText, ui.pillText]}>Any</Text>
                 </TouchableOpacity>
                 {QUICK_CATEGORIES.map((cat) => (
                   <TouchableOpacity
                     key={cat}
-                    style={[styles.pill, filter.category === cat && styles.pillOn]}
+                    style={[styles.pill, ui.pill, filter.category === cat && ui.pillOn]}
                     onPress={() => setFilter((f) => ({ ...f, category: cat }))}
                   >
-                    <Text style={styles.pillText}>{BORDER_CATEGORY_LABELS[cat]}</Text>
+                    <Text style={[styles.pillText, ui.pillText]}>{BORDER_CATEGORY_LABELS[cat]}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
 
               <TouchableOpacity
-                style={styles.resetBtn}
+                style={[styles.resetBtn, ui.resetBtn]}
                 onPress={() => {
                   setFilter(defaultInventoryFilterState());
                   void Haptics.selectionAsync();
                 }}
               >
-                <Text style={styles.resetBtnText}>Reset all filters</Text>
+                <Text style={[styles.resetBtnText, ui.resetBtnText]}>Reset all filters</Text>
               </TouchableOpacity>
             </ScrollView>
             <View style={[styles.sheetFooter, { paddingBottom: insets.bottom + 12 }]}>
@@ -892,8 +910,7 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
   }
 
   return (
-    <View style={styles.root}>
-      <LinearGradient colors={[...pulseverse.screenGradient]} style={StyleSheet.absoluteFill} />
+    <PVPageBackground themed style={styles.root}>
       <PageHeader
         layout="balanced"
         insetTop={insets.top}
@@ -901,30 +918,31 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
         title="My Borders"
         subtitle="Your vault—curate what the world sees on your pulse"
         balancedEndWidth={40}
+        themed
       />
 
       {isLoading && !hasAnyBorders ? (
         <View style={styles.loadingBox}>
-          <ActivityIndicator size="large" color={semantic.accentCyan} />
-          <Text style={styles.loadingHint}>Opening your vault…</Text>
+          <ActivityIndicator size="large" color={theme.primary} />
+          <Text style={[styles.loadingHint, ui.loadingHint]}>Opening your vault…</Text>
         </View>
       ) : !hasAnyBorders ? (
         <ScrollView
           contentContainerStyle={[styles.emptyWrap, { paddingBottom: insets.bottom + 24 }]}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={semantic.accentCyan} />}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />}
         >
           {headerBlock}
-          <View style={styles.emptyCard}>
-            <Ionicons name="sparkles-outline" size={44} color="rgba(34,211,238,0.45)" />
-            <Text style={styles.emptyTitle}>No borders yet</Text>
-            <Text style={styles.emptyBody}>
+          <View style={[styles.emptyCard, ui.emptyCard]}>
+            <Ionicons name="sparkles-outline" size={44} color={`${theme.primary}73`} />
+            <Text style={[styles.emptyTitle, ui.text]}>No borders yet</Text>
+            <Text style={[styles.emptyBody, ui.textMuted]}>
               Earn borders through rewards, events, and the Pulse Shop. Your trophies will appear here.
             </Text>
-            <TouchableOpacity style={styles.heroPrimaryBtn} onPress={() => router.push({ pathname: '/pulse-shop', params: { tab: 'borders' } } as any)}>
-              <Text style={styles.heroPrimaryBtnText}>Browse Pulse Shop</Text>
+            <TouchableOpacity style={[styles.heroPrimaryBtn, ui.primaryBtn]} onPress={() => router.push({ pathname: '/pulse-shop', params: { tab: 'borders' } } as any)}>
+              <Text style={[styles.heroPrimaryBtnText, ui.primaryBtnText]}>Browse Pulse Shop</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.textLink} onPress={() => router.push('/(tabs)/create' as any)}>
-              <Text style={styles.textLinkText}>Explore create & rewards</Text>
+              <Text style={[styles.textLinkText, ui.textLink]}>Explore create & rewards</Text>
             </TouchableOpacity>
           </View>
         </ScrollView>
@@ -939,7 +957,7 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
           contentContainerStyle={{ paddingHorizontal: H_PAD, paddingBottom: insets.bottom + 28 }}
           ListHeaderComponent={headerBlock}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={semantic.accentCyan} />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />
           }
           ListEmptyComponent={filterEmptyBlock}
           renderItem={({ item }) => {
@@ -960,11 +978,11 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
             return (
               <PulseFrameInventoryTile
                 earned={item.earned}
-                equipped={selectedPulseFrameId === item.earned.frame.id}
+                equipped={isPulseBorderTileEquipped(item.earned.frame.id, selectedPulseFrameId)}
                 avatarUrl={avatarUrlForVault}
                 onPress={() => openPulseDetail(item.earned)}
                 onEquipPress={
-                  selectedPulseFrameId === item.earned.frame.id
+                  isPulseBorderTileEquipped(item.earned.frame.id, selectedPulseFrameId)
                     ? undefined
                     : () => void handleEquipPulse(item.earned.frame.id)
                 }
@@ -975,13 +993,13 @@ export function MyBordersScreen({ embedded = false, onInventoryChanged }: MyBord
       )}
 
       {detailAndFilterModals}
-    </View>
+    </PVPageBackground>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.dark.bg },
-  gate: { paddingHorizontal: H_PAD, justifyContent: 'center' },
+  root: { flex: 1 },
+  gate: { paddingHorizontal: H_PAD, justifyContent: 'center', flex: 1 },
   gateTitle: { ...typography.screenTitle, color: colors.dark.text, marginBottom: 8 },
   gateSub: { ...typography.body, color: colors.dark.textSecondary, marginBottom: 20, lineHeight: 22 },
   loadingBox: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },

@@ -71,6 +71,13 @@ export function DiamondsInfoModal({
                 profile—that support becomes Diamonds in your balance.
               </Text>
 
+              <Text style={styles.sectionLabel}>Spend in Pulse Shop</Text>
+              <Text style={styles.p}>
+                You can spend available Diamonds to unlock select profile borders and other Pulse Shop items right in
+                the app—look for the Diamond price on eligible borders. This is separate from buying borders through
+                your app store.
+              </Text>
+
               <Text style={styles.sectionLabel}>How it works</Text>
               <Text style={styles.p}>
                 Sparks are bought with money and spent as gifts. When you receive those gifts, you earn Diamonds

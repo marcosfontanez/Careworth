@@ -79,6 +79,7 @@ export type BorderMotionLayerFlags = {
   showSilverBronzeSparkle: boolean;
   showProceduralFireworks: boolean;
   showJuneLeaderboardFx: boolean;
+  showJulyLeaderboardFx: boolean;
   /** 0–1 scales PremiumBorderOverlay particle density (full = 1). */
   premiumOverlayIntensity: number;
 };

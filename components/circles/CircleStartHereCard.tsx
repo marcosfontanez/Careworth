@@ -1,10 +1,12 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { borderRadius, colors } from '@/theme';
-import { circlePanelLayout } from '@/lib/circles/circlePanelLayout';
+import { borderRadius } from '@/theme';
+import { CircleThemedPanel } from '@/components/circles/CircleThemedPanel';
+import { useCirclePanelTheme } from '@/lib/circles/circlePanelLayout';
 import type { CircleAccent } from '@/lib/circleAccents';
 import type { CircleThread } from '@/types';
+import { useAppTheme } from '@/hooks/useAppTheme';
 
 type Props = {
   copy: string;
@@ -22,21 +24,23 @@ export function CircleStartHereCard({
   isConfessions,
   onOpenThread,
 }: Props) {
+  const panel = useCirclePanelTheme();
+  const { currentTheme: theme } = useAppTheme();
   const threadTitle = welcomeThread?.title?.trim();
   const canLink = !!threadTitle && !!welcomeThread?.id && !!onOpenThread;
 
   return (
-    <View style={circlePanelLayout.panel}>
-      <View style={circlePanelLayout.headerRow}>
+    <CircleThemedPanel>
+      <View style={panel.headerRow}>
         <View style={[styles.iconWrap, { backgroundColor: `${accent.color}22` }]}>
           <Ionicons name={isConfessions ? 'shield-outline' : 'compass-outline'} size={18} color={accent.color} />
         </View>
-        <Text style={circlePanelLayout.title}>Start here</Text>
+        <Text style={panel.title}>Start here</Text>
       </View>
-      <Text style={circlePanelLayout.body}>{copy}</Text>
+      <Text style={panel.body}>{copy}</Text>
       {canLink ? (
         <TouchableOpacity
-          style={[styles.linkRow, { borderColor: `${accent.color}40` }]}
+          style={[styles.linkRow, { borderColor: `${accent.color}40`, backgroundColor: theme.cardAlt }]}
           onPress={() => onOpenThread!(welcomeThread!.id)}
           activeOpacity={0.85}
           accessibilityRole="button"
@@ -49,7 +53,7 @@ export function CircleStartHereCard({
           <Ionicons name="chevron-forward" size={16} color={accent.color} />
         </TouchableOpacity>
       ) : null}
-    </View>
+    </CircleThemedPanel>
   );
 }
 
@@ -70,7 +74,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: borderRadius.lg,
     borderWidth: 1,
-    backgroundColor: 'rgba(18,26,44,0.55)',
   },
   linkText: { flex: 1, fontSize: 13, fontWeight: '600' },
 });

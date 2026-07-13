@@ -1,14 +1,18 @@
 import React, { useMemo } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { openPulsePage } from '@/lib/navigation/pulsePageRoutes';
+import { HostPollCreator } from '@/components/live/HostPollCreator';
+import { LiveChatList } from '@/components/live/LiveChat';
 import { LiveBottomSheet } from '@/components/live/LiveBottomSheet';
 import { LiveControlDock } from '@/components/live/LiveControlDock';
 import { HostEndStreamButton } from '@/components/live/studio/HostEndStreamButton';
 import { LiveHud } from '@/components/live/studio/LiveHud';
 import { LiveChatPanel } from '@/components/live/studio/LiveChatPanel';
 import { LivePollPanel } from '@/components/live/studio/LivePollPanel';
+import { PollWidget } from '@/components/live/PollWidget';
 import {
   StreamManagerPanel,
   type StreamManagerTab,
@@ -77,6 +81,13 @@ type Props = {
   pollVoting?: boolean;
   onCreatePoll: () => void;
   onEndPoll: () => void;
+  hostPollVisible?: boolean;
+  onHostPollClose?: () => void;
+  onHostPollSubmit?: (input: {
+    question: string;
+    options: { id: string; text: string }[];
+    durationSec: number;
+  }) => Promise<void> | void;
   onClearChat: () => void;
   chatBlocked?: boolean;
   chatSending?: boolean;
@@ -147,6 +158,9 @@ export function HostLiveStudio({
   onPollVote,
   onCreatePoll,
   onEndPoll,
+  hostPollVisible = false,
+  onHostPollClose,
+  onHostPollSubmit,
   onClearChat,
   chatBlocked,
   chatSending = false,
@@ -198,8 +212,10 @@ export function HostLiveStudio({
         label: 'Clip Studio',
         description: 'Turn markers into feed clips',
         variant: 'creator',
-        onPress: () => onOpenClipStudio?.(),
-        disabled: !onOpenClipStudio,
+        onPress: () => {
+          if (onOpenClipStudio) onOpenClipStudio();
+          else showToast('Clip Studio is not available in this build yet.', 'info');
+        },
       },
       {
         key: 'mark-moment',
@@ -207,9 +223,12 @@ export function HostLiveStudio({
         label: 'Mark Moment',
         description: 'Flag a clip window on the recording',
         variant: 'creator',
-        onPress: () => onMarkMoment?.(),
+        onPress: () => {
+          if (onMarkMoment) onMarkMoment();
+          else showToast('Recording markers are not available in this build yet.', 'info');
+        },
         loading: markMomentLoading,
-        disabled: markMomentLoading || !onMarkMoment,
+        disabled: markMomentLoading,
       },
       {
         key: 'clip-markers',
@@ -414,6 +433,40 @@ export function HostLiveStudio({
 
           <View style={styles.flexSpacer} />
 
+          <View style={styles.chatOverlayWrap} pointerEvents="box-none">
+            <LinearGradient
+              colors={['transparent', 'rgba(6,14,26,0.55)', 'rgba(6,14,26,0.72)']}
+              style={styles.chatOverlayGradient}
+              pointerEvents="none"
+            />
+            <LiveChatList
+              messages={messages}
+              pinned={pinned}
+              isHost
+              currentUserId={currentUserId}
+              onUnpin={onUnpin}
+              onPinMessage={onPinMessage}
+              onMessageLongPress={onMessageLongPress}
+              onPressUser={(msg) => openPulsePage(router, msg.userId)}
+              variant="overlay"
+              maxOverlayMessages={8}
+              embedded
+            />
+          </View>
+
+          {activePoll?.isActive ? (
+            <View style={styles.hostPollOverlay} pointerEvents="box-none">
+              <PollWidget
+                poll={activePoll}
+                onVote={onPollVote}
+                hasVoted={hasVotedPoll}
+                votedOptionId={votedOptionId}
+                votingDisabled={pollVoting}
+                compact
+              />
+            </View>
+          ) : null}
+
           <HostEndStreamButton onPress={onEndStream} disabled={endingStream} loading={endingStream} />
 
           <LiveControlDock
@@ -583,6 +636,14 @@ export function HostLiveStudio({
           />
         ) : null}
       </LiveBottomSheet>
+
+      {onHostPollSubmit ? (
+        <HostPollCreator
+          visible={hostPollVisible}
+          onClose={() => onHostPollClose?.()}
+          onSubmit={onHostPollSubmit}
+        />
+      ) : null}
     </>
   );
 }
@@ -594,4 +655,19 @@ const styles = StyleSheet.create({
     zIndex: 20,
   },
   flexSpacer: { flex: 1, minHeight: 48 },
+  chatOverlayWrap: {
+    alignSelf: 'stretch',
+    maxHeight: 168,
+    marginBottom: 8,
+    justifyContent: 'flex-end',
+  },
+  chatOverlayGradient: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 12,
+  },
+  hostPollOverlay: {
+    marginBottom: 8,
+    maxWidth: '96%',
+    alignSelf: 'center',
+  },
 });

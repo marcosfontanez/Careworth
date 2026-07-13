@@ -127,6 +127,8 @@ export interface PulseSubScoreMeta {
   key: PulseSubScoreKey;
   label: string;
   description: string;
+  /** Short bullets shown when the user taps a sub-score bar in Pulse History. */
+  detailBullets: readonly string[];
   /** Coaching nudge shown when this is the user's weakest axis. */
   coachNudge: string;
 }
@@ -142,6 +144,11 @@ export const PULSE_SUBSCORES: readonly PulseSubScoreMeta[] = [
     key: 'reach',
     label: 'Reach',
     description: 'How many people follow you on PulseVerse.',
+    detailBullets: [
+      'Based on your total follower count — the only signal that carries across months.',
+      'Grows gradually as your audience builds; you do not need a huge following to start climbing.',
+      'Share your profile and post consistently so new people have a reason to follow.',
+    ],
     coachNudge:
       'Your Reach is low — share your profile with friends and post something worth following.',
   },
@@ -149,13 +156,25 @@ export const PULSE_SUBSCORES: readonly PulseSubScoreMeta[] = [
     key: 'resonance',
     label: 'Resonance',
     description: 'How much engagement your posts earn on average.',
+    detailBullets: [
+      'Measures engagement on content you posted this month (Feed videos and My Pulse updates).',
+      'We look at average engagement per post — one strong post beats many low-effort ones.',
+      'Likes count; comments count more; shares count the most.',
+      'Resets each month, so fresh posts always get a fair shot.',
+    ],
     coachNudge:
       'Your Resonance is low — focus on one strong post this week instead of many small ones.',
   },
   {
     key: 'rhythm',
     label: 'Rhythm',
-    description: 'Posting volume and daily activity streak this month (capped so consistency helps but cannot carry the whole score alone).',
+    description: 'Posting volume and daily activity streak this month.',
+    detailBullets: [
+      'Combines how much you posted this month with your current daily streak.',
+      'Both matter — showing up regularly and publishing real updates move this score.',
+      'A very high Rhythm needs strong activity across the whole month, not just one busy day.',
+      'Resets on the 1st with the rest of your monthly Pulse signals.',
+    ],
     coachNudge:
       'Your Rhythm is low — open the app and post something small today to start a streak.',
   },
@@ -163,6 +182,12 @@ export const PULSE_SUBSCORES: readonly PulseSubScoreMeta[] = [
     key: 'range',
     label: 'Range',
     description: 'How many content types you used this month.',
+    detailBullets: [
+      'Tracks six ways you can show up: Thought, Clip, Link, and Pics on My Pulse, plus Feed posts and Circle posts.',
+      'Using more types raises your score; hitting all six is the path to a perfect Range.',
+      'Missing even one format holds you back more than a straight average would — variety is rewarded.',
+      'Try a format you have not used yet this month to widen your Range quickly.',
+    ],
     coachNudge:
       'Your Range is low — try a Thought, Clip, Link, or Pic to widen what you share.',
   },
@@ -170,10 +195,21 @@ export const PULSE_SUBSCORES: readonly PulseSubScoreMeta[] = [
     key: 'reciprocity',
     label: 'Reciprocity',
     description: 'How much you show up for other creators.',
+    detailBullets: [
+      'Counts support you gave other creators this month — likes, comments, shares, and Circle replies.',
+      'Engaging with your own posts does not count; this is about community, not self-promotion.',
+      'Comments, shares, and Circle replies move the needle faster than likes alone.',
+      'Even a few thoughtful interactions each week can lift this score meaningfully.',
+    ],
     coachNudge:
       'Your Reciprocity is low — leave a comment or share something you loved this week.',
   },
 ] as const;
+
+/** Lookup sub-score copy by key — safe fallback to Reach. */
+export function pulseSubScoreMeta(key: PulseSubScoreKey | string): PulseSubScoreMeta {
+  return PULSE_SUBSCORES.find((s) => s.key === key) ?? PULSE_SUBSCORES[0];
+}
 
 // ────────────────────────────────────────────────────────────────────
 // Snapshot types — mirror the Postgres RPC returns
@@ -307,7 +343,7 @@ export function weakestSubScore(
  * teaching happens on the coaching nudge and sub-score bars.
  */
 export const PULSE_SCORE_EXPLAINER =
-  'Your Pulse Score is one number from 0–100. We average five signals you can see below — Reach, Resonance, Rhythm, Range, and Reciprocity — each also 0–100. A very high score means you are strong across the board, not only one kind of activity. Scores refresh on the 1st of each month (UTC). Your lifetime total adds up each finalized month for long-term recognition.';
+  'Your Pulse Score is one number from 0–100. We average five signals below — Reach, Resonance, Rhythm, Range, and Reciprocity — each also 0–100. Tap any score bar for a detailed breakdown. A very high score means you are strong across the board, not only one kind of activity. Scores refresh on the 1st of each month (UTC). Your lifetime total adds up each finalized month for long-term recognition.';
 
 // ────────────────────────────────────────────────────────────────────
 // Tier-progress helper — "Almost there" nudge

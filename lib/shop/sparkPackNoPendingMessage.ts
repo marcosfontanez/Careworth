@@ -1,0 +1,1 @@
+export const SPARK_PACK_NO_PENDING_MESSAGE = '';

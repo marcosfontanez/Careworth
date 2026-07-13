@@ -1,5 +1,6 @@
 import type { CircleAccent } from '@/lib/circleAccents';
 import { isAnonymousConfessionCircle } from '@/lib/anonymousCircle';
+import { repairCircleDisplayText } from '@/lib/circles/circleDisplayEncoding';
 
 /** Parsed subset of `communities.metadata`. */
 export type CircleIdentityMetadata = {
@@ -60,23 +61,28 @@ export function parseCircleMetadata(raw: unknown): CircleIdentityMetadata {
   let weeklyPrompt: CircleIdentityMetadata['weeklyPrompt'];
   if (weeklyRaw && typeof weeklyRaw === 'object') {
     const w = weeklyRaw as Record<string, unknown>;
-    const title = typeof w.title === 'string' ? w.title.trim() : '';
-    const body = typeof w.body === 'string' ? w.body.trim() : '';
-    const cta = typeof w.cta === 'string' ? w.cta.trim() : '';
+    const title =
+      typeof w.title === 'string' ? repairCircleDisplayText(w.title.trim()) : '';
+    const body = typeof w.body === 'string' ? repairCircleDisplayText(w.body.trim()) : '';
+    const cta = typeof w.cta === 'string' ? repairCircleDisplayText(w.cta.trim()) : '';
     if (title && body) {
       weeklyPrompt = { title, body, cta: cta || 'Start a thread' };
     }
   }
   const rulesRaw = m.rules;
   const rules = Array.isArray(rulesRaw)
-    ? rulesRaw.map((r) => String(r).trim()).filter(Boolean).slice(0, 8)
+    ? rulesRaw
+        .map((r) => repairCircleDisplayText(String(r).trim()))
+        .filter(Boolean)
+        .slice(0, 8)
     : undefined;
-  const welcomeCopy =
+  const welcomeCopyRaw =
     typeof m.welcome_copy === 'string'
       ? m.welcome_copy.trim()
       : typeof m.welcomeCopy === 'string'
         ? m.welcomeCopy.trim()
         : undefined;
+  const welcomeCopy = welcomeCopyRaw ? repairCircleDisplayText(welcomeCopyRaw) : undefined;
   const welcomeThreadId =
     typeof m.welcome_thread_id === 'string'
       ? m.welcome_thread_id.trim()

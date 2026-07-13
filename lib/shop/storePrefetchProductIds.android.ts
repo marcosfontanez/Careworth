@@ -1,0 +1,3 @@
+import { GOOGLE_PLAY_PREFETCH_PRODUCT_IDS } from '@/lib/shop/googlePlayProducts';
+
+export const DEFAULT_STORE_PREFETCH_PRODUCT_IDS = GOOGLE_PLAY_PREFETCH_PRODUCT_IDS;

@@ -1,7 +1,11 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { TouchableOpacity, Text, StyleSheet, View, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { borderRadius, pulseverse } from '@/theme';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { getPillStyle, getPillTextStyle } from '@/theme/appThemeSemantics';
+import { AppThemedPill } from '@/components/theme/AppThemedPill';
+import { isLightAppThemeKey, isPremiumPackThemeKey } from '@/theme/appThemes';
 
 type Props = {
   joined: boolean;
@@ -10,19 +14,58 @@ type Props = {
 };
 
 export function JoinButton({ joined, onToggle, compact }: Props) {
+  const { currentTheme: theme } = useAppTheme();
+  const light = isLightAppThemeKey(theme.key);
+  const premiumPack = isPremiumPackThemeKey(theme.key);
+
+  const btnStyle = useMemo(() => {
+    if (!light) {
+      return joined
+        ? [styles.btn, styles.btnJoined, compact && styles.btnCompact, styles.btnJoinedGlow]
+        : [styles.btn, compact && styles.btnCompact];
+    }
+    const pill = getPillStyle(theme, joined ? 'selected' : 'default');
+    return [
+      styles.btn,
+      compact && styles.btnCompact,
+      pill,
+      joined ? styles.btnJoinedGlow : null,
+    ];
+  }, [compact, joined, light, theme]);
+
+  const joinTextStyle = useMemo(() => {
+    if (!light) return styles.txtJoin;
+    return [styles.txtJoin, getPillTextStyle(theme, 'default'), { color: theme.primary, fontWeight: '800' as const }];
+  }, [light, theme]);
+
+  const joinedTextStyle = useMemo(() => {
+    if (!light) return styles.txtJoined;
+    return [styles.txtJoined, getPillTextStyle(theme, 'selected'), { fontWeight: '800' as const }];
+  }, [light, theme]);
+
+  const joinedIconColor = light ? theme.text : pulseverse.electricSoft;
+
+  if (premiumPack) {
+    return (
+      <AppThemedPill
+        theme={theme}
+        label={joined ? 'Joined' : 'Join Circle'}
+        selected={joined}
+        onPress={onToggle}
+        style={compact ? styles.retroCompact : undefined}
+      />
+    );
+  }
+
   return (
-    <TouchableOpacity
-      style={[styles.btn, joined && styles.btnJoined, compact && styles.btnCompact, joined && styles.btnJoinedGlow]}
-      onPress={onToggle}
-      activeOpacity={0.88}
-    >
+    <TouchableOpacity style={btnStyle} onPress={onToggle} activeOpacity={0.88}>
       {joined ? (
         <View style={styles.joinedInner}>
-          <Ionicons name="checkmark-circle" size={16} color={pulseverse.electricSoft} />
-          <Text style={styles.txtJoined}>Joined</Text>
+          <Ionicons name="checkmark-circle" size={16} color={joinedIconColor} />
+          <Text style={joinedTextStyle}>Joined</Text>
         </View>
       ) : (
-        <Text style={styles.txtJoin} numberOfLines={1}>
+        <Text style={joinTextStyle} numberOfLines={1}>
           Join Circle
         </Text>
       )}
@@ -44,6 +87,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
+  retroCompact: { paddingVertical: 6 },
   btnJoined: {
     borderColor: `${pulseverse.electric}BB`,
     backgroundColor: 'rgba(34,211,238,0.1)',
@@ -51,27 +95,21 @@ const styles = StyleSheet.create({
   btnJoinedGlow: Platform.select({
     ios: {
       shadowColor: pulseverse.electric,
+      shadowOpacity: 0.35,
+      shadowRadius: 10,
       shadowOffset: { width: 0, height: 0 },
-      shadowOpacity: 0.22,
-      shadowRadius: 8,
     },
     default: {},
   }),
-  joinedInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
+  joinedInner: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   txtJoin: {
-    fontSize: 13,
-    fontWeight: '800',
     color: pulseverse.electricSoft,
-    letterSpacing: 0.2,
+    fontWeight: '800',
+    fontSize: 14,
   },
   txtJoined: {
-    fontSize: 13,
-    fontWeight: '800',
     color: pulseverse.electricSoft,
-    letterSpacing: 0.15,
+    fontWeight: '800',
+    fontSize: 14,
   },
 });

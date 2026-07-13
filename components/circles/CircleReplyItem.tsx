@@ -5,6 +5,7 @@ import { openPulsePage } from '@/lib/navigation/pulsePageRoutes';
 import { BorderedAvatar } from '@/components/borders/BorderedAvatar';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, rhythm } from '@/theme';
+import { useAppTheme } from '@/hooks/useAppTheme';
 import { timeAgo } from '@/utils/format';
 import { isAnonymousConfessionCircle, anonymousDisplayName } from '@/lib/anonymousCircle';
 import { CIRCLE_REPLY_REMOVED_TOMBSTONE } from '@/lib/circleModeration';
@@ -41,6 +42,19 @@ export function CircleReplyItem({
   helpfulDisabled,
   accent,
 }: Props) {
+  const { currentTheme: theme } = useAppTheme();
+  const ui = useMemo(
+    () => ({
+      row: { borderBottomColor: theme.divider },
+      avatar: { backgroundColor: theme.cardAlt },
+      name: { color: theme.text },
+      time: { color: theme.textMuted },
+      body: { color: theme.textMuted },
+      removedBody: { color: theme.textMuted },
+      reportBtnText: { color: theme.textMuted },
+    }),
+    [theme],
+  );
   const isAnonRoom = isAnonymousConfessionCircle(circleSlug);
   const router = useRouter();
   const author: CreatorSummary = useMemo(
@@ -74,16 +88,16 @@ export function CircleReplyItem({
   const bodyText = reply.isModerationRemoved ? CIRCLE_REPLY_REMOVED_TOMBSTONE : (reply.body ?? '');
 
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, ui.row]}>
       {isAnonRoom ? (
-        <View style={styles.avatar}>
-          <Ionicons name="eye-off-outline" size={18} color={colors.dark.textMuted} />
+        <View style={[styles.avatar, ui.avatar]}>
+          <Ionicons name="eye-off-outline" size={18} color={theme.textMuted} />
         </View>
       ) : author.id ? (
         <BorderedAvatar
           size={32}
           avatarUrl={author.avatarUrl}
-          ringColor={colors.dark.border}
+          ringColor={theme.border}
           pulseAvatarFrame={author.pulseAvatarFrame}
           ownerDisplayName={displayName}
           userId={author.id}
@@ -94,7 +108,7 @@ export function CircleReplyItem({
         <BorderedAvatar
           size={32}
           avatarUrl={author.avatarUrl}
-          ringColor={colors.dark.border}
+          ringColor={theme.border}
           pulseAvatarFrame={author.pulseAvatarFrame}
           ownerDisplayName={displayName}
           userId={author.id}
@@ -104,17 +118,17 @@ export function CircleReplyItem({
       )}
       <View style={styles.main}>
         <View style={styles.head}>
-          <Text style={styles.name} numberOfLines={1}>
+          <Text style={[styles.name, ui.name]} numberOfLines={1}>
             {displayName}
           </Text>
-          <Text style={styles.time}>{timeAgo(reply.createdAt)}</Text>
+          <Text style={[styles.time, ui.time]}>{timeAgo(reply.createdAt)}</Text>
         </View>
-        <Text style={styles.role} numberOfLines={1}>
+        <Text style={[styles.role, ui.body]} numberOfLines={1}>
           {isAnonRoom ? 'Anonymous' : buildNeonPillTags(author).join(' · ') || '\u00a0'}
         </Text>
         <CommentRichText
           text={bodyText}
-          style={[styles.body, reply.isModerationRemoved ? styles.removedBody : null]}
+          style={[styles.body, ui.body, reply.isModerationRemoved ? [styles.removedBody, ui.removedBody] : null]}
           mentionsInteractive={!isAnonRoom && !reply.isModerationRemoved}
           linksInteractive={!isAnonRoom && !reply.isModerationRemoved}
         />
@@ -129,7 +143,7 @@ export function CircleReplyItem({
         ) : null}
         {onReport && !reply.isModerationRemoved ? (
           <TouchableOpacity onPress={onReport} hitSlop={8} style={styles.reportBtn}>
-            <Text style={styles.reportBtnText}>Report</Text>
+            <Text style={[styles.reportBtnText, ui.reportBtnText]}>Report</Text>
           </TouchableOpacity>
         ) : null}
         {canModerate && onModerate && !reply.isModerationRemoved ? (

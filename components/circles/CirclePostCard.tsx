@@ -25,6 +25,9 @@ import { emptyPostReactionCounts } from '@/lib/postReactions';
 import { ReactionChainWithPicker } from '@/components/reactions/ReactionChainWithPicker';
 import { FeedClipAttributionRow } from '@/components/feed/FeedClipAttributionChip';
 import { useFeedClipAttribution } from '@/hooks/useFeedClipAttribution';
+import { getCircleCardFillStyle } from '@/lib/circles/circleThemedCard';
+import { AppThemedCardShell } from '@/components/theme/AppThemedCardShell';
+import { useAppTheme } from '@/hooks/useAppTheme';
 
 type Props = {
   post: Post;
@@ -71,6 +74,25 @@ export const CirclePostCard = React.memo(function CirclePostCard({
   onGift,
   jumpHighlight = false,
 }: Props) {
+  const { currentTheme: theme } = useAppTheme();
+  const cardFill = useMemo(() => getCircleCardFillStyle(theme), [theme]);
+  const themed = useMemo(
+    () => ({
+      name: { color: theme.text },
+      metaLine: { color: theme.textMuted },
+      title: { color: theme.text },
+      caption: { color: theme.textMuted },
+      anonGlyph: { color: theme.textMuted },
+      avatar: { backgroundColor: theme.cardAlt },
+      media: { backgroundColor: theme.cardAlt },
+      reactionsSection: { borderTopColor: theme.divider },
+      actions: { borderTopColor: theme.divider },
+      iconMuted: theme.textMuted,
+      ringColor: theme.border,
+    }),
+    [theme],
+  );
+
   const { width: winW, height: winH } = useWindowDimensions();
   const maxImagePreviewH = Math.min(560, winH * 0.58);
   const [photoLayoutW, setPhotoLayoutW] = useState(0);
@@ -118,25 +140,32 @@ export const CirclePostCard = React.memo(function CirclePostCard({
   };
 
   return (
-    <View
+    <AppThemedCardShell
+      borderRadius={rhythm.cardRadius}
       style={[
-        styles.card,
-        { borderLeftColor: accent.color },
+        styles.cardOuter,
         jumpHighlight ? [styles.cardJumpRing, { borderColor: accent.color, shadowColor: accent.color }] : null,
       ]}
     >
+      <View
+        style={[
+          styles.card,
+          cardFill,
+          { borderLeftColor: accent.color },
+        ]}
+      >
       <Pressable style={styles.cardMainPress} onPress={onPress}>
         <View style={styles.header}>
           <View style={styles.creatorRow}>
             {isAnonymousRoom ? (
               <View style={[styles.avatar, styles.anonAvatar, { borderColor: `${accent.color}88` }]}>
-                <Text style={styles.anonGlyph}>?</Text>
+                <Text style={[styles.anonGlyph, themed.anonGlyph]}>?</Text>
               </View>
             ) : onProfile ? (
               <BorderedAvatar
                 size={32}
                 avatarUrl={post.creator?.avatarUrl}
-                ringColor={colors.dark.border}
+                ringColor={themed.ringColor}
                 pulseAvatarFrame={post.creator?.pulseAvatarFrame}
                 ownerDisplayName={displayName}
                 userId={post.creator?.id}
@@ -147,7 +176,7 @@ export const CirclePostCard = React.memo(function CirclePostCard({
               <BorderedAvatar
                 size={32}
                 avatarUrl={post.creator?.avatarUrl}
-                ringColor={colors.dark.border}
+                ringColor={themed.ringColor}
                 pulseAvatarFrame={post.creator?.pulseAvatarFrame}
                 ownerDisplayName={displayName}
                 userId={post.creator?.id}
@@ -157,7 +186,7 @@ export const CirclePostCard = React.memo(function CirclePostCard({
             )}
             <View style={{ flex: 1, minWidth: 0 }}>
               <View style={styles.nameRow}>
-                <Text style={styles.name} numberOfLines={1}>
+                <Text style={[styles.name, themed.name]} numberOfLines={1}>
                   {displayName}
                 </Text>
                 {!isAnonymousRoom && post.creator?.isVerified && (
@@ -170,7 +199,7 @@ export const CirclePostCard = React.memo(function CirclePostCard({
                   style={styles.neonPillsInCard}
                 />
               ) : null}
-              <Text style={styles.metaLine} numberOfLines={1}>
+              <Text style={[styles.metaLine, themed.metaLine]} numberOfLines={1}>
                 {timeAgo(post.createdAt)}
               </Text>
             </View>
@@ -182,7 +211,7 @@ export const CirclePostCard = React.memo(function CirclePostCard({
               onPress={isOwner ? onOwnerMenu : onGuestMenu}
               accessibilityLabel={isOwner ? 'Post options' : 'Report post'}
             >
-              <Ionicons name="ellipsis-horizontal" size={18} color={colors.dark.textMuted} />
+              <Ionicons name="ellipsis-horizontal" size={18} color={themed.iconMuted} />
             </TouchableOpacity>
           ) : null}
         </View>
@@ -198,13 +227,13 @@ export const CirclePostCard = React.memo(function CirclePostCard({
         {(isTitled || bodyLine) && (
           <View style={styles.body}>
             {isTitled && titleLine ? (
-              <Text style={styles.title} numberOfLines={2}>
+              <Text style={[styles.title, themed.title]} numberOfLines={2}>
                 {titleLine}
               </Text>
             ) : null}
             {bodyLine ? (
               <Text
-                style={styles.caption}
+                style={[styles.caption, themed.caption]}
                 numberOfLines={
                   post.mediaUrl ? (isVideoPost ? 1 : 2) : isTitled ? 2 : 3
                 }
@@ -217,7 +246,7 @@ export const CirclePostCard = React.memo(function CirclePostCard({
 
         {post.mediaUrl ? (
           isVideoPost ? (
-            <View style={styles.mediaWrapVideo}>
+            <View style={[styles.mediaWrapVideo, themed.media]}>
               <Image
                 recyclingKey={imageRecyclingKey}
                 source={{ uri: mediaUri }}
@@ -232,7 +261,7 @@ export const CirclePostCard = React.memo(function CirclePostCard({
             </View>
           ) : (
             <View
-              style={[styles.mediaWrapPhoto, { height: photoPreviewHeight }]}
+              style={[styles.mediaWrapPhoto, themed.media, { height: photoPreviewHeight }]}
               onLayout={
                 showFullPhoto
                   ? (e) => setPhotoLayoutW(e.nativeEvent.layout.width)
@@ -274,7 +303,7 @@ export const CirclePostCard = React.memo(function CirclePostCard({
         ) : null}
       </Pressable>
 
-      <View style={styles.reactionsSection}>
+      <View style={[styles.reactionsSection, themed.reactionsSection]}>
         <ReactionChainWithPicker
           counts={counts}
           viewerReaction={viewerReaction}
@@ -283,10 +312,10 @@ export const CirclePostCard = React.memo(function CirclePostCard({
         />
       </View>
 
-      <View style={styles.actions}>
+      <View style={[styles.actions, themed.actions]}>
         <ActionButton
           icon="chatbubble-outline"
-          tint={post.commentsDisabled ? 'rgba(148,163,184,0.65)' : colors.dark.textMuted}
+          tint={post.commentsDisabled ? 'rgba(148,163,184,0.65)' : themed.iconMuted}
           count={post.commentCount}
           onPress={onReply}
           muted={post.commentsDisabled === true}
@@ -295,7 +324,7 @@ export const CirclePostCard = React.memo(function CirclePostCard({
         {canDownloadMedia ? (
           <ActionButton
             icon="download-outline"
-            tint={colors.dark.textMuted}
+            tint={themed.iconMuted}
             onPress={onDownloadPress}
             accessibilityLabel={post.type === 'video' ? 'Download video' : 'Download photo'}
           />
@@ -310,13 +339,14 @@ export const CirclePostCard = React.memo(function CirclePostCard({
         ) : null}
         <ActionButton
           icon="paper-plane-outline"
-          tint={colors.dark.textMuted}
+          tint={themed.iconMuted}
           count={post.shareCount}
           onPress={isAnonymousRoom ? undefined : onShare}
           disabled={isAnonymousRoom}
         />
       </View>
     </View>
+    </AppThemedCardShell>
   );
 });
 
@@ -365,16 +395,15 @@ function ActionButton({
 }
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.dark.card,
+  cardOuter: {
     marginHorizontal: rhythm.circleRoomHorizontalInset,
     marginTop: rhythm.cardGap,
+  },
+  card: {
     borderRadius: rhythm.cardRadius,
     paddingHorizontal: rhythm.circlePanelPadding,
     paddingTop: rhythm.cardPaddingMedium,
     paddingBottom: rhythm.cardPaddingSmall / 2,
-    borderWidth: 1,
-    borderColor: colors.dark.border,
     borderLeftWidth: 3.5,
     ...Platform.select({
       ios: {

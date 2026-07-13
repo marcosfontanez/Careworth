@@ -34,6 +34,8 @@ type EventName =
   | 'border_purchase_recipient_self'
   | 'border_purchase_recipient_gift'
   | 'border_purchase_completed'
+  | 'border_diamond_unlock_started'
+  | 'border_diamond_unlock_completed'
   | 'border_gift_started'
   | 'border_gift_completed'
   | 'team_border_gift_opened'
@@ -51,6 +53,7 @@ type EventName =
   | 'live_stream_created'
   | 'live_stream_started'
   | 'live_stream_joined'
+  | 'live_pulse_tap'
   | 'live_stream_watch_failed'
   | 'live_gift_opened'
   | 'live_gift_sent'
@@ -59,7 +62,19 @@ type EventName =
   | 'live_stream_ended'
   | 'onboarding_step'
   | 'onboarding_complete'
-  | 'onboarding_skip';
+  | 'onboarding_skip'
+  | 'creator_add_sound_opened'
+  | 'creator_sound_selected'
+  | 'creator_sound_removed'
+  | 'creator_upload_sound_credit_saved'
+  | 'creator_post_published_with_sound'
+  | 'feed_photo_sound_played'
+  | 'feed_sound_tapped'
+  | 'sound_detail_opened'
+  | 'sound_preview_played'
+  | 'use_this_sound_tapped'
+  | 'creator_opened_with_preselected_sound'
+  | 'post_published_with_reused_sound';
 
 class AnalyticsService {
   private userId: string | null = null;

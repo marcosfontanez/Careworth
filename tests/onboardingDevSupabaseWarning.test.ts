@@ -12,9 +12,14 @@ describe('warnOnboardingWipProductionSupabaseTarget', () => {
     vi.restoreAllMocks();
   });
 
-  it('warns in dev when a hosted Supabase URL is configured', () => {
-    warnOnboardingWipProductionSupabaseTarget('https://example.supabase.co');
-    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('286–303'));
+  it('warns in dev when a non-production hosted Supabase URL is configured', () => {
+    warnOnboardingWipProductionSupabaseTarget('https://lcekwexncswbswvzbcfh.supabase.co');
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('not production'));
+  });
+
+  it('does not warn for production Supabase URL', () => {
+    warnOnboardingWipProductionSupabaseTarget('https://sakrlbmzmfvdywqgyqxh.supabase.co');
+    expect(console.warn).not.toHaveBeenCalled();
   });
 
   it('does not warn for local Supabase URLs', () => {

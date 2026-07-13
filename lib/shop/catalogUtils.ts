@@ -53,6 +53,41 @@ export function isFreeShopBorder(item: ShopItemRow): boolean {
   return m?.free_in_shop === true;
 }
 
+/** Test / launch SKUs retired in migration 228 — never show in Retired browse. */
+const RETIRED_CATALOG_HIDDEN_BORDER_SLUGS = new Set([
+  'border-neon-blue',
+  'border-gold-pulse',
+  'border_neon_blue',
+  'border_gold_pulse',
+]);
+
+const RETIRED_CATALOG_HIDDEN_BORDER_NAMES = new Set(['neon blue', 'gold pulse']);
+
+function normalizeShopSlugKey(raw: string): string {
+  return raw.trim().toLowerCase().replace(/[\s_]+/g, '-');
+}
+
+export function isHiddenRetiredCatalogBorder(item: ShopItemRow): boolean {
+  const meta = item.metadata as { hide_retired_catalog?: boolean } | null | undefined;
+  if (meta?.hide_retired_catalog === true) return true;
+
+  const slug = normalizeShopSlugKey(String(item.slug ?? ''));
+  const slugUnderscore = slug.replace(/-/g, '_');
+  if (RETIRED_CATALOG_HIDDEN_BORDER_SLUGS.has(slug) || RETIRED_CATALOG_HIDDEN_BORDER_SLUGS.has(slugUnderscore)) {
+    return true;
+  }
+
+  const name = String(item.name ?? '').trim().toLowerCase();
+  if (RETIRED_CATALOG_HIDDEN_BORDER_NAMES.has(name)) return true;
+
+  const ios = String(item.store_product_id_ios ?? '').trim().toLowerCase();
+  const android = String(item.store_product_id_android ?? '').trim().toLowerCase();
+  if (ios.includes('neon_blue') || ios.includes('gold_pulse')) return true;
+  if (android.includes('neon_blue') || android.includes('gold_pulse')) return true;
+
+  return false;
+}
+
 export function sparkPackLabel(sparkAmount: number, index: number, total: number): string | undefined {
   if (sparkAmount === 6500 || index === total - 1) return 'Best Value';
   if (sparkAmount === 2500 || index === Math.floor(total / 2)) return 'Most Popular';

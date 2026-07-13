@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -11,6 +11,10 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors, borderRadius, shadows, spacing } from '@/theme';
+import { useMyPulseSurfaceTheme } from '@/contexts/ProfileRenderThemeContext';
+import { getSoftCardStyle, usesSemanticThemeRecipes } from '@/theme/appThemeSemantics';
+import { isPremiumPackThemeKey } from '@/theme/appThemes';
+import { AppThemedCardShell } from '@/components/theme/AppThemedCardShell';
 import type { ProfileUpdateDisplayType } from '@/types';
 import { withPulseVerseCta } from '@/lib/share';
 import { formatCount } from '@/utils/format';
@@ -155,6 +159,16 @@ export function MyPulseCardShell({
   children,
 }: ShellProps) {
   const vis = MY_PULSE_VISUALS[displayType];
+  const theme = useMyPulseSurfaceTheme();
+  const recipeThemed = usesSemanticThemeRecipes(theme.key);
+  const premiumPackThemed = isPremiumPackThemeKey(theme.key);
+  const softCard = useMemo(
+    () => (recipeThemed ? getSoftCardStyle(theme) : null),
+    [recipeThemed, theme],
+  );
+  const mutedIcon = recipeThemed ? theme.textMuted : colors.dark.textMuted;
+  const secondaryText = recipeThemed ? theme.textMuted : colors.dark.textSecondary;
+  const dividerColor = recipeThemed ? theme.semantics.sectionDivider : 'rgba(255,255,255,0.08)';
   const [pressed, setPressed] = useState(false);
   const [editing, setEditing] = useState(false);
 
@@ -244,8 +258,14 @@ export function MyPulseCardShell({
    */
   const shellBorderColor = isPinned ? 'rgba(20,184,166,0.55)' : vis.ring;
 
-  return (
-    <View style={[styles.shell, shadows.subtle, { borderColor: shellBorderColor }]}>
+  const card = (
+    <View
+      style={[
+        styles.shell,
+        softCard ?? [shadows.subtle, { backgroundColor: colors.dark.card }],
+        { borderColor: shellBorderColor },
+      ]}
+    >
       {/* Accent rail on the left — the strongest type signal */}
       <LinearGradient
         colors={[vis.accent, vis.accent + '55']}
@@ -254,9 +274,9 @@ export function MyPulseCardShell({
         style={styles.accentRail}
       />
 
-      {/* Full-body tint — a deeper, type-aware wash (mock-accurate) */}
+      {/* Type-aware wash — subtle on light themes, deeper on dark */}
       <LinearGradient
-        colors={[vis.washStart, 'rgba(11,19,32,0.0)']}
+        colors={recipeThemed ? [vis.washStart, vis.washEnd] : [vis.washStart, 'rgba(11,19,32,0.0)']}
         start={{ x: 0, y: 0 }}
         end={{ x: 0.6, y: 1 }}
         style={styles.wash}
@@ -301,9 +321,11 @@ export function MyPulseCardShell({
               </View>
             ) : null}
             <View style={[styles.timeDotMark, { backgroundColor: vis.accent }]} />
-            <Text style={styles.timeDot} numberOfLines={1}>
+            <Text style={[styles.timeDot, recipeThemed && { color: mutedIcon }]} numberOfLines={1}>
               {timeLabel}
-              {wasEdited ? <Text style={styles.editedTag}> · edited</Text> : null}
+              {wasEdited ? (
+                <Text style={[styles.editedTag, recipeThemed && { color: mutedIcon }]}> · edited</Text>
+              ) : null}
             </Text>
             <View style={{ flex: 1 }} />
           </Pressable>
@@ -317,7 +339,7 @@ export function MyPulseCardShell({
               <Ionicons
                 name={isPinned ? 'pin' : 'pin-outline'}
                 size={14}
-                color={isPinned ? colors.primary.teal : colors.dark.textMuted}
+                color={isPinned ? colors.primary.teal : mutedIcon}
               />
             </TouchableOpacity>
           ) : null}
@@ -331,7 +353,7 @@ export function MyPulseCardShell({
               <Ionicons
                 name="ellipsis-horizontal"
                 size={14}
-                color={colors.dark.textMuted}
+                color={mutedIcon}
               />
             </TouchableOpacity>
           ) : null}
@@ -347,38 +369,49 @@ export function MyPulseCardShell({
           {children}
         </Pressable>
 
-        <View style={styles.actionRow}>
+        <View style={[styles.actionRow, { borderTopColor: dividerColor }]}>
           <ActionBtn
             icon={liked ? 'heart' : 'heart-outline'}
-            color={liked ? '#FF2D92' : colors.dark.textMuted}
+            color={liked ? '#FF2D92' : mutedIcon}
             label="Pulse"
             count={likeCount}
             onPress={onLike}
+            labelColor={secondaryText}
+            countColor={mutedIcon}
           />
-          <View style={styles.actionDivider} />
+          <View style={[styles.actionDivider, { backgroundColor: dividerColor }]} />
           <ActionBtn
             icon="chatbubble-outline"
-            color={colors.dark.textMuted}
+            color={mutedIcon}
             label="Comment"
             count={commentCount}
             onPress={onComment}
+            labelColor={secondaryText}
+            countColor={mutedIcon}
           />
-          <View style={styles.actionDivider} />
+          <View style={[styles.actionDivider, { backgroundColor: dividerColor }]} />
           <ActionBtn
             icon="share-outline"
-            color={colors.dark.textMuted}
+            color={mutedIcon}
             label="Share"
             onPress={() => void handleShare()}
+            labelColor={secondaryText}
+            countColor={mutedIcon}
           />
         </View>
       </View>
+    </View>
+  );
 
-      {/**
-       * Owner-only edit sheet. Mounted lazily when `onEdit` +
-       * `editContent` are provided; the modal self-seeds its input
-       * with the current body every time it opens so a cancelled edit
-       * on one card never leaks a draft into another.
-       */}
+  return (
+    <>
+      {premiumPackThemed ? (
+        <AppThemedCardShell theme={theme} borderRadius={borderRadius.xl}>
+          {card}
+        </AppThemedCardShell>
+      ) : (
+        card
+      )}
       {!readOnly && onEdit && typeof editContent === 'string' ? (
         <EditPostCaptionModal
           visible={editing}
@@ -387,12 +420,6 @@ export function MyPulseCardShell({
           title={editDialogTitle(displayType)}
           placeholder={editDialogPlaceholder(displayType)}
           hint="Your update is refreshed for everyone viewing your Pulse. A small “edited” tag will appear next to the time."
-          /**
-           * My Pulse rows all need a non-empty body (we use `content`
-           * as the thought / caption / note for every display type).
-           * Blocking empty saves matches the create-flow rule so edits
-           * can't drop a card below the "needs a body" bar.
-           */
           allowEmpty={false}
           onSave={async (next) => {
             await onEdit(next);
@@ -400,7 +427,7 @@ export function MyPulseCardShell({
           onClose={() => setEditing(false)}
         />
       ) : null}
-    </View>
+    </>
   );
 }
 
@@ -450,12 +477,16 @@ function ActionBtn({
   label,
   count,
   onPress,
+  labelColor,
+  countColor,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   color: string;
   label: string;
   count?: number;
   onPress?: () => void;
+  labelColor?: string;
+  countColor?: string;
 }) {
   return (
     <TouchableOpacity
@@ -466,9 +497,11 @@ function ActionBtn({
       accessibilityLabel={label}
     >
       <Ionicons name={icon} size={15} color={color} />
-      <Text style={styles.actionLabel}>{label}</Text>
+      <Text style={[styles.actionLabel, labelColor ? { color: labelColor } : null]}>{label}</Text>
       {typeof count === 'number' && count > 0 ? (
-        <Text style={styles.actionCount}>{formatCount(count)}</Text>
+        <Text style={[styles.actionCount, countColor ? { color: countColor } : null]}>
+          {formatCount(count)}
+        </Text>
       ) : null}
     </TouchableOpacity>
   );

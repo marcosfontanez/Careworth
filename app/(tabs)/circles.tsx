@@ -26,6 +26,7 @@ import { CirclesCosmicBackdrop } from '@/components/circles/CirclesCosmicBackdro
 import { JoinButton } from '@/components/circles/JoinButton';
 import { CircleCardFeatured } from '@/components/circles/CircleCardFeatured';
 import { RecentCircleConversationCard } from '@/components/circles/RecentCircleConversationCard';
+import { CircleReplyHighlightCard } from '@/components/circles/CircleReplyHighlightCard';
 import { CircleJoinedSkeleton } from '@/components/circles/CircleJoinedSkeleton';
 import { CircleActivityBadgePill } from '@/components/circles/CircleActivityBadgePill';
 import { pickCircleActivityBadge } from '@/lib/circleActivityBadges';
@@ -51,6 +52,7 @@ import { pushPostViewer } from '@/lib/postViewerRoute';
 import { navigateToCircleRoom, navigateToCircleThread, navigateToCircleWallPost } from '@/lib/communityCache';
 import { hydrateJoinedCommunitiesFromServer } from '@/lib/hydrateJoinedCommunities';
 import { useAuth } from '@/contexts/AuthContext';
+import { useAppTheme } from '@/hooks/useAppTheme';
 import { addSearchQuery } from '@/lib/searchHistory';
 import { FEATURED_CIRCLE_SLUGS_ORDER } from '@/constants/circleDiscovery';
 import { normalizeCommunitySlug } from '@/lib/communitySlug';
@@ -76,6 +78,35 @@ export default function CirclesScreen() {
   const queryClient = useQueryClient();
   const { user, profile } = useAuth();
   const toast = useToast();
+  const { currentTheme: theme } = useAppTheme();
+  const themeText = useMemo(
+    () => ({
+      searchBlockLabel: { color: theme.textMuted },
+      recentsTitle: { color: theme.textMuted },
+      seeAll: { color: theme.accent },
+      searchBackText: { color: theme.accent },
+      newBadgeText: { color: theme.accent },
+      bellDot: { borderColor: theme.background },
+      bellIcon: theme.text,
+      emptyText: { color: theme.textMuted },
+      refreshTitle: theme.textMuted,
+      emptyIcon: theme.textMuted,
+      didYouMeanBanner: {
+        backgroundColor: theme.selectedBackground,
+        borderColor: theme.border,
+      },
+      didYouMeanText: { color: theme.textMuted },
+      tryChipsLede: { color: theme.textMuted },
+      replyCard: {
+        backgroundColor: theme.semantics.cardBackground,
+        borderColor: theme.border,
+      },
+      replyCardTitle: { color: theme.text },
+      replyCardPreview: { color: theme.textMuted },
+      replyCardMeta: { color: theme.textMuted },
+    }),
+    [theme],
+  );
   const { data, isLoading, isError, refetch, isFetching } = useCirclesHome();
   const joinedIds = useAppStore((s) => s.joinedCommunityIds);
   const persistToggleJoin = usePersistedCommunityJoinToggle();
@@ -371,8 +402,8 @@ export default function CirclesScreen() {
     if (list.length === 0) {
       return (
         <View style={styles.emptyInline}>
-          <Ionicons name="planet-outline" size={36} color={colors.dark.textMuted} />
-          <Text style={styles.emptyText}>{emptyHint}</Text>
+          <Ionicons name="planet-outline" size={36} color={themeText.emptyIcon} />
+          <Text style={[styles.emptyText, themeText.emptyText]}>{emptyHint}</Text>
         </View>
       );
     }
@@ -398,7 +429,7 @@ export default function CirclesScreen() {
               <CircleActivityBadgePill label={badgeLabel} />
             ) : discovery ? (
               <View style={styles.newBadge}>
-                <Text style={styles.newBadgeText}>New</Text>
+                <Text style={[styles.newBadgeText, themeText.newBadgeText]}>New</Text>
               </View>
             ) : undefined
           }
@@ -416,7 +447,7 @@ export default function CirclesScreen() {
   };
 
   return (
-    <PVPageBackground>
+    <PVPageBackground themed>
       <View style={styles.pageInner}>
         <CirclesCosmicBackdrop />
         <View style={[styles.top, { paddingTop: insets.top + spacing.sm }]}>
@@ -425,14 +456,20 @@ export default function CirclesScreen() {
           </View>
           <TouchableOpacity
             onPress={() => router.push('/notifications')}
-            style={styles.bellBtn}
+            style={[
+              styles.bellBtn,
+              {
+                backgroundColor: theme.semantics.iconChipBackground,
+                borderColor: theme.semantics.iconChipBorder,
+              },
+            ]}
             activeOpacity={0.75}
             accessibilityRole="button"
             accessibilityLabel={`Notifications${bellCount > 0 ? `, ${bellCount} unread` : ''}`}
           >
-            <Ionicons name="notifications-outline" size={22} color={colors.dark.text} />
+            <Ionicons name="notifications-outline" size={22} color={theme.semantics.iconChipColor} />
             {bellCount > 0 ? (
-              <View style={styles.bellDot}>
+              <View style={[styles.bellDot, themeText.bellDot]}>
                 <Text style={styles.bellDotText}>{bellCount > 9 ? '9+' : bellCount}</Text>
               </View>
             ) : null}
@@ -457,7 +494,7 @@ export default function CirclesScreen() {
             onRefresh={onRefresh}
             tintColor={pulseverse.electric}
             title={refreshing || isFetching ? 'Updating Circles…' : undefined}
-            titleColor={colors.dark.textMuted}
+            titleColor={themeText.refreshTitle}
           />
         }
       >
@@ -465,6 +502,7 @@ export default function CirclesScreen() {
           <View style={styles.scopeTabsShell}>
             <PVSegmentedTabs
               variant="twin"
+              themed
               trackWidth={circlesTwinRowWidth}
               items={[
                 { key: 'discover', label: 'Discover', icon: 'compass-outline' },
@@ -483,11 +521,12 @@ export default function CirclesScreen() {
             accessibilityLabel="Back to Circles home"
           >
             <Ionicons name="chevron-back" size={22} color={pulseverse.electric} />
-            <Text style={styles.searchBackText}>Back to Circles</Text>
+            <Text style={[styles.searchBackText, themeText.searchBackText]}>Back to Circles</Text>
           </TouchableOpacity>
         )}
 
         <PVSearchBar
+          themed
           value={search}
           onChangeText={setSearch}
           placeholder="Search circles, circle posts, topics, keywords…"
@@ -512,7 +551,7 @@ export default function CirclesScreen() {
         {showFullLanding && recentCircleSearches.length > 0 ? (
           <View style={styles.recentsWrap}>
             <View style={styles.recentsHeader}>
-              <Text style={styles.recentsTitle}>Recent searches</Text>
+              <Text style={[styles.recentsTitle, themeText.recentsTitle]}>Recent searches</Text>
               <TouchableOpacity
                 onPress={onClearCircleSearchHistory}
                 accessibilityRole="button"
@@ -553,29 +592,29 @@ export default function CirclesScreen() {
               <>
                 {searchDidYouMean &&
                 (searchGrouped.directory.length > 0 || searchGrouped.fromDiscussions.length > 0) ? (
-                  <View style={styles.didYouMeanBanner}>
-                    <Text style={styles.didYouMeanText}>
+                  <View style={[styles.didYouMeanBanner, themeText.didYouMeanBanner]}>
+                    <Text style={[styles.didYouMeanText, themeText.didYouMeanText]}>
                       No exact match for "{search.trim()}". Showing results for "{searchDidYouMean}".
                     </Text>
                   </View>
                 ) : null}
                 {searchGrouped.directory.length > 0 ? (
                   <View style={styles.searchBlock}>
-                    <Text style={styles.searchBlockLabel}>Circles</Text>
+                    <Text style={[styles.searchBlockLabel, themeText.searchBlockLabel]}>Circles</Text>
                     {renderCompactList(searchGrouped.directory, '', false, activityByCircleId)}
                   </View>
                 ) : null}
                 {searchGrouped.fromDiscussions.length > 0 ? (
                   <View style={styles.searchBlock}>
-                    <Text style={styles.searchBlockLabel}>Mentioned in discussions</Text>
+                    <Text style={[styles.searchBlockLabel, themeText.searchBlockLabel]}>Mentioned in discussions</Text>
                     {renderCompactList(searchGrouped.fromDiscussions, '', false, activityByCircleId)}
                   </View>
                 ) : null}
                 {searchGrouped.directory.length === 0 && searchGrouped.fromDiscussions.length === 0 ? (
                   <View style={styles.emptyInline}>
-                    <Ionicons name="search-outline" size={36} color={colors.dark.textMuted} />
+                    <Ionicons name="search-outline" size={36} color={themeText.emptyIcon} />
                     <Text style={styles.emptyText}>No circles match — try another keyword.</Text>
-                    <Text style={styles.tryChipsLede}>Popular searches</Text>
+                    <Text style={[styles.tryChipsLede, themeText.tryChipsLede]}>Popular searches</Text>
                     <ScrollView
                       horizontal
                       showsHorizontalScrollIndicator={false}
@@ -598,7 +637,7 @@ export default function CirclesScreen() {
               </>
             ) : (
               <View style={styles.emptyInline}>
-                <Ionicons name="search-outline" size={36} color={colors.dark.textMuted} />
+                <Ionicons name="search-outline" size={36} color={themeText.emptyIcon} />
                 <Text style={styles.emptyText}>
                   {searchFailed
                     ? 'Search failed — pull to refresh or try again.'
@@ -671,9 +710,12 @@ export default function CirclesScreen() {
                   {newRepliesOnYourThreads.map((r) => {
                     const accent = getCircleAccent(r.circleSlug).color;
                     return (
-                      <TouchableOpacity
+                      <CircleReplyHighlightCard
                         key={r.replyId}
-                        style={[styles.replyCard, { borderLeftColor: accent }]}
+                        accent={accent}
+                        title={r.threadTitle}
+                        preview={r.bodyPreview}
+                        meta={`${r.circleName ?? r.circleSlug} · ${timeAgo(r.createdAt)}`}
                         onPress={() =>
                           void navigateToCircleThread(
                             router,
@@ -684,18 +726,7 @@ export default function CirclesScreen() {
                             'circlesTab:newReply',
                           )
                         }
-                        activeOpacity={0.85}
-                      >
-                        <Text style={styles.replyCardTitle} numberOfLines={1}>
-                          {r.threadTitle}
-                        </Text>
-                        <Text style={styles.replyCardPreview} numberOfLines={2}>
-                          {r.bodyPreview}
-                        </Text>
-                        <Text style={styles.replyCardMeta}>
-                          {r.circleName ?? r.circleSlug} · {timeAgo(r.createdAt)}
-                        </Text>
-                      </TouchableOpacity>
+                      />
                     );
                   })}
                 </View>
@@ -758,12 +789,12 @@ export default function CirclesScreen() {
                 />
                 <View style={styles.trendStack}>
                   {unansweredQuestions.slice(0, 6).map((t) => (
-                    <TouchableOpacity
+                    <CircleReplyHighlightCard
                       key={t.id}
-                      style={[
-                        styles.replyCard,
-                        { borderLeftColor: getCircleAccent(t.circleSlug).color },
-                      ]}
+                      accent={getCircleAccent(t.circleSlug).color}
+                      title={t.title}
+                      meta={`${t.circleName ?? t.circleSlug} · ${timeAgo(t.createdAt)}`}
+                      titleLines={2}
                       onPress={() =>
                         void navigateToCircleThread(
                           router,
@@ -774,15 +805,7 @@ export default function CirclesScreen() {
                           'circlesTab:unanswered',
                         )
                       }
-                      activeOpacity={0.85}
-                    >
-                      <Text style={styles.replyCardTitle} numberOfLines={2}>
-                        {t.title}
-                      </Text>
-                      <Text style={styles.replyCardMeta}>
-                        {t.circleName ?? t.circleSlug} · {timeAgo(t.createdAt)}
-                      </Text>
-                    </TouchableOpacity>
+                    />
                   ))}
                 </View>
               </View>
@@ -804,8 +827,8 @@ export default function CirclesScreen() {
                 <CircleJoinedSkeleton count={3} />
               ) : joinedCommunities.length === 0 ? (
                 <View style={styles.emptyInline}>
-                  <Ionicons name="people-outline" size={40} color={colors.dark.textMuted} />
-                  <Text style={styles.emptyText}>
+                  <Ionicons name="people-outline" size={40} color={themeText.emptyIcon} />
+                  <Text style={[styles.emptyText, themeText.emptyText]}>
                     You haven’t joined a circle yet. Switch to Discover to find your people.
                   </Text>
                 </View>
@@ -856,7 +879,7 @@ export default function CirclesScreen() {
                     accessibilityRole="button"
                     accessibilityLabel="See all circles, alphabetical list"
                   >
-                    <Text style={styles.seeAll}>See all</Text>
+                    <Text style={[styles.seeAll, themeText.seeAll]}>See all</Text>
                   </TouchableOpacity>
                 }
               />
@@ -986,11 +1009,9 @@ const styles = StyleSheet.create({
     width: touchTarget.min,
     height: touchTarget.min,
     borderRadius: 22,
-    backgroundColor: pvKit.circles.chromeBell.fill,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: pvKit.circles.chromeBell.border,
+    borderWidth: 1.5,
   },
   bellDot: {
     position: 'absolute',

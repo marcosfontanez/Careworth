@@ -29,6 +29,8 @@ interface FeedActionRailState {
   hydrated: boolean;
   setExpanded: (next: boolean) => void;
   toggle: () => void;
+  /** Force compact chrome — used on app open and after sign-in. */
+  resetToCompact: () => void;
   hydrate: () => Promise<void>;
 }
 
@@ -41,7 +43,7 @@ export const useFeedActionRailStore = create<FeedActionRailState>((set, get) => 
     const prev = get();
     const hasExpandedOnce = prev.hasExpandedOnce || next;
     set({ expanded: next, hasExpandedOnce });
-    // Fire-and-forget persistence; failures are non-fatal (in-memory still works).
+    // Session-only preference; app open always starts compact (see hydrate).
     void AsyncStorage.setItem(KEY_EXPANDED, next ? '1' : '0').catch(() => {});
     if (hasExpandedOnce && !prev.hasExpandedOnce) {
       void AsyncStorage.setItem(KEY_HINTED, '1').catch(() => {});
@@ -50,6 +52,11 @@ export const useFeedActionRailStore = create<FeedActionRailState>((set, get) => 
 
   toggle: () => {
     get().setExpanded(!get().expanded);
+  },
+
+  resetToCompact: () => {
+    set({ expanded: false });
+    void AsyncStorage.setItem(KEY_EXPANDED, '0').catch(() => {});
   },
 
   hydrate: async () => {
@@ -62,13 +69,13 @@ export const useFeedActionRailStore = create<FeedActionRailState>((set, get) => 
         AsyncStorage.getItem(KEY_HINTED),
       ]);
       set({
-        // Persisted choice wins; default collapsed when never set.
-        expanded: expandedRaw === '1',
+        // Always start compact on cold open — user expands explicitly per session.
+        expanded: false,
         hasExpandedOnce: hintedRaw === '1' || expandedRaw === '1',
         hydrated: true,
       });
     } catch {
-      set({ hydrated: true });
+      set({ expanded: false, hydrated: true });
     }
   },
 }));

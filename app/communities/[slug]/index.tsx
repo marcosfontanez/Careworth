@@ -35,6 +35,7 @@ import { EditPostCaptionModal } from '@/components/posts/EditPostCaptionModal';
 import { ReportModal } from '@/components/ui/ReportModal';
 import { useAppStore } from '@/store/useAppStore';
 import { useAuth } from '@/contexts/AuthContext';
+import { useAppTheme } from '@/hooks/useAppTheme';
 import { communityService } from '@/services';
 import { communitiesService, postsService } from '@/services/supabase';
 import { colors, rhythm } from '@/theme';
@@ -140,6 +141,17 @@ export default function CommunityDetailScreen() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const { user } = useAuth();
+  const { currentTheme: theme } = useAppTheme();
+  const themeUi = useMemo(
+    () => ({
+      refreshTitle: theme.textMuted,
+      emptyTitle: { color: theme.text },
+      emptySubtitle: { color: theme.textMuted },
+      emptyLoading: { color: theme.textMuted },
+      emptyIcon: theme.textMuted,
+    }),
+    [theme],
+  );
   const ensuredCommunityFetchRef = useRef<string | null>(null);
   const ensuredWallFetchRef = useRef<string | null>(null);
   const ensuredThreadsFetchRef = useRef<string | null>(null);
@@ -933,7 +945,7 @@ export default function CommunityDetailScreen() {
   const shellAccent = getCircleAccent(slug);
   if (showRoomLoadingShell) {
     return (
-      <View style={styles.container}>
+      <View style={[styles.container, { backgroundColor: theme.background }]}>
         <CircleRoomHeader
           insetTop={insets.top}
           iconEmoji="✦"
@@ -1211,7 +1223,7 @@ export default function CommunityDetailScreen() {
     (mode !== 'questions' && isFetchingNextPage) ? (
       <View style={styles.empty}>
         <ActivityIndicator size="small" color={accent.color} />
-        <Text style={styles.emptyLoadingLabel}>
+        <Text style={[styles.emptyLoadingLabel, themeUi.emptyLoading]}>
           {mode === 'questions' ? 'Loading more threads…' : 'Loading more posts…'}
         </Text>
       </View>
@@ -1310,7 +1322,7 @@ export default function CommunityDetailScreen() {
   );
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
       <FlatList
         ref={wallListRef}
         data={flatData}
@@ -1349,16 +1361,16 @@ export default function CommunityDetailScreen() {
             onRefresh={onRefresh}
             tintColor={accent.color}
             title="Updating room…"
-            titleColor={colors.dark.textMuted}
+            titleColor={themeUi.refreshTitle}
           />
         }
         ListEmptyComponent={
           mode === 'questions' ? (
             threadsError ? (
               <View style={styles.empty}>
-                <Ionicons name="cloud-offline-outline" size={40} color={colors.neutral.midGray} />
-                <Text style={styles.emptyTitle}>Couldn’t load questions</Text>
-                <Text style={styles.emptySubtitle}>Check your connection and try again.</Text>
+                <Ionicons name="cloud-offline-outline" size={40} color={themeUi.emptyIcon} />
+                <Text style={[styles.emptyTitle, themeUi.emptyTitle]}>Couldn’t load questions</Text>
+                <Text style={[styles.emptySubtitle, themeUi.emptySubtitle]}>Check your connection and try again.</Text>
                 <TouchableOpacity
                   onPress={() => void refetchThreads()}
                   activeOpacity={0.85}
@@ -1370,13 +1382,13 @@ export default function CommunityDetailScreen() {
             ) : questionsThreadsLoading ? (
               <View style={styles.empty}>
                 <ActivityIndicator size="large" color={accent.color} />
-                <Text style={styles.emptyLoadingLabel}>Loading threads…</Text>
+                <Text style={[styles.emptyLoadingLabel, themeUi.emptyLoading]}>Loading threads…</Text>
               </View>
             ) : threadFlairFilter !== 'all' ? (
               <View style={styles.empty}>
-                <Ionicons name="filter-outline" size={40} color={colors.neutral.midGray} />
-                <Text style={styles.emptyTitle}>No threads match this filter</Text>
-                <Text style={styles.emptySubtitle}>Try another flair or start a new discussion.</Text>
+                <Ionicons name="filter-outline" size={40} color={themeUi.emptyIcon} />
+                <Text style={[styles.emptyTitle, themeUi.emptyTitle]}>No threads match this filter</Text>
+                <Text style={[styles.emptySubtitle, themeUi.emptySubtitle]}>Try another flair or start a new discussion.</Text>
                 <TouchableOpacity
                   onPress={() => setThreadFlairFilter('all')}
                   activeOpacity={0.85}
@@ -1390,12 +1402,12 @@ export default function CommunityDetailScreen() {
                 <Ionicons
                   name={isAnonCircle ? 'shield-outline' : 'chatbubbles-outline'}
                   size={40}
-                  color={colors.neutral.midGray}
+                  color={themeUi.emptyIcon}
                 />
-                <Text style={styles.emptyTitle}>
+                <Text style={[styles.emptyTitle, themeUi.emptyTitle]}>
                   {isAnonCircle ? 'No confessions yet' : 'No threads yet'}
                 </Text>
-                <Text style={styles.emptySubtitle}>
+                <Text style={[styles.emptySubtitle, themeUi.emptySubtitle]}>
                   {isAnonCircle
                     ? 'Share something anonymously — your name stays hidden from other users.'
                     : weeklyPrompt?.body || 'Ask a question or tell a story — your crew shows up fast.'}
@@ -1428,9 +1440,9 @@ export default function CommunityDetailScreen() {
             )
           ) : postsError ? (
             <View style={styles.empty}>
-              <Ionicons name="cloud-offline-outline" size={40} color={colors.neutral.midGray} />
-              <Text style={styles.emptyTitle}>Couldn’t load posts</Text>
-              <Text style={styles.emptySubtitle}>Check your connection and try again.</Text>
+              <Ionicons name="cloud-offline-outline" size={40} color={themeUi.emptyIcon} />
+              <Text style={[styles.emptyTitle, themeUi.emptyTitle]}>Couldn’t load posts</Text>
+              <Text style={[styles.emptySubtitle, themeUi.emptySubtitle]}>Check your connection and try again.</Text>
               <TouchableOpacity
                 onPress={() => void refetchPosts()}
                 activeOpacity={0.85}
@@ -1442,15 +1454,15 @@ export default function CommunityDetailScreen() {
           ) : wallPostsLoading ? (
             <View style={styles.empty}>
               <ActivityIndicator size="large" color={accent.color} />
-              <Text style={styles.emptyLoadingLabel}>Loading posts…</Text>
+              <Text style={[styles.emptyLoadingLabel, themeUi.emptyLoading]}>Loading posts…</Text>
             </View>
           ) : (
             <View style={styles.empty}>
-              <Ionicons name="chatbubbles-outline" size={40} color={colors.neutral.midGray} />
-              <Text style={styles.emptyTitle}>
+              <Ionicons name="chatbubbles-outline" size={40} color={themeUi.emptyIcon} />
+              <Text style={[styles.emptyTitle, themeUi.emptyTitle]}>
                 {mode === 'video' ? 'No video or photos yet' : 'No posts yet'}
               </Text>
-              <Text style={styles.emptySubtitle}>
+              <Text style={[styles.emptySubtitle, themeUi.emptySubtitle]}>
                 {mode === 'video'
                   ? 'Be the first to share a clip or photo in this room.'
                   : (!isAnonCircle && weeklyPrompt?.body) || 'Be the first to start a conversation!'}
@@ -1538,35 +1550,67 @@ function AboutSheet({
   onToggleNotificationsMuted: (muted: boolean) => void;
   onClose: () => void;
 }) {
+  const { currentTheme: theme } = useAppTheme();
+  const aboutUi = useMemo(
+    () => ({
+      card: {
+        backgroundColor: theme.semantics.cardBackground,
+        borderColor: theme.border,
+      },
+      title: { color: theme.text },
+      desc: { color: theme.textMuted },
+      statChip: {
+        color: theme.textMuted,
+        backgroundColor: theme.chipBackground,
+      },
+      etiquette: { color: theme.textMuted },
+      betaNote: { color: theme.textMuted },
+      disclosureBox: {
+        backgroundColor: theme.selectedBackground,
+        borderColor: theme.border,
+      },
+      disclosureText: { color: theme.textMuted },
+      nonMemberHint: { color: theme.textMuted },
+      muteTitle: { color: theme.text },
+      muteSub: { color: theme.textMuted },
+      divider: { backgroundColor: theme.divider },
+      section: { color: theme.text },
+      ruleText: { color: theme.textMuted },
+      catChip: { backgroundColor: theme.chipBackground },
+      catText: { color: theme.textMuted },
+    }),
+    [theme],
+  );
+
   return (
-    <View style={aboutStyles.card}>
+    <View style={[aboutStyles.card, aboutUi.card]}>
       <View style={aboutStyles.header}>
-        <Text style={aboutStyles.title}>About this circle</Text>
+        <Text style={[aboutStyles.title, aboutUi.title]}>About this circle</Text>
         <TouchableOpacity onPress={onClose} hitSlop={6}>
-          <Ionicons name="close" size={20} color={colors.dark.textMuted} />
+          <Ionicons name="close" size={20} color={theme.textMuted} />
         </TouchableOpacity>
       </View>
-      <Text style={aboutStyles.desc}>{description}</Text>
+      <Text style={[aboutStyles.desc, aboutUi.desc]}>{description}</Text>
       {typeof memberCount === 'number' || typeof postCount === 'number' ? (
         <View style={aboutStyles.statsRow}>
           {typeof memberCount === 'number' ? (
-            <Text style={aboutStyles.statChip}>{memberCount.toLocaleString()} members</Text>
+            <Text style={[aboutStyles.statChip, aboutUi.statChip]}>{memberCount.toLocaleString()} members</Text>
           ) : null}
           {typeof onlineCount === 'number' && onlineCount > 0 ? (
-            <Text style={aboutStyles.statChip}>{onlineCount} online now</Text>
+            <Text style={[aboutStyles.statChip, aboutUi.statChip]}>{onlineCount} online now</Text>
           ) : null}
           {typeof postCount === 'number' ? (
-            <Text style={aboutStyles.statChip}>{postCount.toLocaleString()} wall posts</Text>
+            <Text style={[aboutStyles.statChip, aboutUi.statChip]}>{postCount.toLocaleString()} wall posts</Text>
           ) : null}
         </View>
       ) : null}
-      {etiquette ? <Text style={aboutStyles.etiquette}>{etiquette}</Text> : null}
+      {etiquette ? <Text style={[aboutStyles.etiquette, aboutUi.etiquette]}>{etiquette}</Text> : null}
       {showConfessionsDisclosure ? (
-        <View style={aboutStyles.disclosureBox}>
-          <Text style={aboutStyles.disclosureText}>{CONFESSIONS_BETA_DISCLOSURE}</Text>
+        <View style={[aboutStyles.disclosureBox, aboutUi.disclosureBox]}>
+          <Text style={[aboutStyles.disclosureText, aboutUi.disclosureText]}>{CONFESSIONS_BETA_DISCLOSURE}</Text>
         </View>
       ) : (
-        <Text style={aboutStyles.betaNote}>{CIRCLE_JOIN_BETA_NOTE}</Text>
+        <Text style={[aboutStyles.betaNote, aboutUi.betaNote]}>{CIRCLE_JOIN_BETA_NOTE}</Text>
       )}
       {isMember ? (
         <TouchableOpacity
@@ -1578,8 +1622,8 @@ function AboutSheet({
           accessibilityState={{ checked: notificationsMuted }}
         >
           <View style={{ flex: 1 }}>
-            <Text style={aboutStyles.muteTitle}>New posts in this circle</Text>
-            <Text style={aboutStyles.muteSub}>
+            <Text style={[aboutStyles.muteTitle, aboutUi.muteTitle]}>New posts in this circle</Text>
+            <Text style={[aboutStyles.muteSub, aboutUi.muteSub]}>
               {notificationsMuted
                 ? 'Off — you won’t get bell or push alerts for new wall posts here.'
                 : 'On — we’ll alert you when members post to this circle’s wall.'}
@@ -1592,28 +1636,28 @@ function AboutSheet({
           />
         </TouchableOpacity>
       ) : (
-        <Text style={aboutStyles.nonMemberHint}>
+        <Text style={[aboutStyles.nonMemberHint, aboutUi.nonMemberHint]}>
           Join for updates to keep this Circle in Yours and choose post alerts.
         </Text>
       )}
-      <View style={aboutStyles.divider} />
-      <Text style={aboutStyles.section}>Guidelines</Text>
+      <View style={[aboutStyles.divider, aboutUi.divider]} />
+      <Text style={[aboutStyles.section, aboutUi.section]}>Guidelines</Text>
       {rules.map((rule, i) => (
         <View key={i} style={aboutStyles.ruleRow}>
           <View style={[aboutStyles.ruleNum, { backgroundColor: `${accent}20` }]}>
             <Text style={[aboutStyles.ruleNumText, { color: accent }]}>{i + 1}</Text>
           </View>
-          <Text style={aboutStyles.ruleText}>{rule}</Text>
+          <Text style={[aboutStyles.ruleText, aboutUi.ruleText]}>{rule}</Text>
         </View>
       ))}
       {categories.length > 0 && (
         <>
-          <View style={aboutStyles.divider} />
-          <Text style={aboutStyles.section}>Categories</Text>
+          <View style={[aboutStyles.divider, aboutUi.divider]} />
+          <Text style={[aboutStyles.section, aboutUi.section]}>Categories</Text>
           <View style={aboutStyles.catRow}>
             {categories.map((cat, i) => (
-              <View key={i} style={aboutStyles.catChip}>
-                <Text style={aboutStyles.catText}>{cat}</Text>
+              <View key={i} style={[aboutStyles.catChip, aboutUi.catChip]}>
+                <Text style={[aboutStyles.catText, aboutUi.catText]}>{cat}</Text>
               </View>
             ))}
           </View>

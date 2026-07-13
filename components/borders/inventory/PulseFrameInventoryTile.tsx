@@ -1,10 +1,13 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, borderRadius, layout, shadows, pulseverse } from '@/theme';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { getThemedCardStyle } from '@/theme/appThemeSemantics';
 import type { EarnedPulseAvatarFrame } from '@/services/supabase/pulseAvatarFrames';
 import { AvatarDisplay, pulseFrameFromUser } from '@/components/profile/AvatarBuilder';
+import { monthlyLeaderboardPrizeArchiveLabel } from '@/lib/borders/monthlyLeaderboardPrizes';
 import { BORDER_INVENTORY_TILE_W } from '@/components/borders/inventory/BorderInventoryTile';
 import { RarityTierBadge } from '@/components/shop/border/BorderRarityBadge';
 
@@ -19,14 +22,23 @@ type Props = {
 };
 
 export function PulseFrameInventoryTile({ earned, equipped, avatarUrl, onPress, onEquipPress }: Props) {
+  const { currentTheme: theme } = useAppTheme();
+  const cardRecipe = useMemo(() => getThemedCardStyle(theme), [theme]);
   const { frame, leaderboardRank } = earned;
   const rankHint =
     leaderboardRank > 0 ? `Leaderboard · Top ${leaderboardRank}` : 'Pulse prize border';
-  const storyLine = frame.acquisitionTag?.trim() || rankHint;
+  const storyLine =
+    monthlyLeaderboardPrizeArchiveLabel(frame) ?? frame.acquisitionTag?.trim() ?? rankHint;
 
   return (
     <TouchableOpacity
-      style={[styles.card, { width: BORDER_INVENTORY_TILE_W }, equipped && styles.cardEquipped]}
+      style={[
+        styles.card,
+        cardRecipe,
+        { width: BORDER_INVENTORY_TILE_W },
+        equipped && styles.cardEquipped,
+        equipped && { borderColor: `${theme.primary}88` },
+      ]}
       onPress={onPress}
       activeOpacity={0.92}
       accessibilityRole="button"
@@ -51,11 +63,11 @@ export function PulseFrameInventoryTile({ earned, equipped, avatarUrl, onPress, 
           pulseFrame={pulseFrameFromUser(frame)}
         />
       </View>
-      <Text style={styles.name} numberOfLines={2}>
+      <Text style={[styles.name, { color: theme.text }]} numberOfLines={2}>
         {frame.label}
       </Text>
       {frame.subtitle ? (
-        <Text style={styles.subtitle} numberOfLines={2}>
+        <Text style={[styles.subtitle, { color: theme.textMuted }]} numberOfLines={2}>
           {frame.subtitle}
         </Text>
       ) : null}
@@ -63,8 +75,8 @@ export function PulseFrameInventoryTile({ earned, equipped, avatarUrl, onPress, 
         <RarityTierBadge tier={frame.rarityTier} compact emphasized align="center" />
       </View>
       <View style={styles.tagCol}>
-        <View style={styles.miniTag}>
-          <Text style={styles.miniTagText}>{storyLine}</Text>
+        <View style={[styles.miniTag, { backgroundColor: theme.chipBackground, borderColor: theme.border }]}>
+          <Text style={[styles.miniTagText, { color: theme.textMuted }]}>{storyLine}</Text>
         </View>
       </View>
       {!equipped && onEquipPress ? (

@@ -1,21 +1,41 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  View, Text, ScrollView, TouchableOpacity, StyleSheet, ActivityIndicator,
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  ActivityIndicator,
+  Platform,
+  ActionSheetIOS,
+  Alert,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { StackScreenHeader } from '@/components/ui/StackScreenHeader';
-import { postsService, soundVotesService } from '@/services/supabase';
+import { SoundPreviewBadge } from '@/components/ui/SoundPreviewBadge';
+import { SoundPostsGrid } from '@/components/sound/SoundPostsGrid';
+import { postsService, savedSoundsService } from '@/services/supabase';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/components/ui/Toast';
-import { colors, layout, spacing, typography } from '@/theme';
+import { colors, layout, spacing, typography, borderRadius } from '@/theme';
 import { postKeys } from '@/lib/queryKeys';
 import { resolvePostViewerHref } from '@/lib/postViewerRoute';
 import { resolveFeedGradeLookId, tintForLook } from '@/lib/videoFilters';
-import { pulseImageFeedHeroProps, pulseImageListThumbProps } from '@/lib/pulseImage';
+import { pulseImageFeedHeroProps } from '@/lib/pulseImage';
+import { analytics } from '@/lib/analytics';
+import { openCreatorWithSound } from '@/lib/sound/soundNavigation';
+import { formatCount } from '@/utils/format';
 import type { Post } from '@/types';
+
+function usageLabel(count: number): string {
+  if (count <= 0) return 'No posts yet';
+  if (count === 1) return '1 post';
+  return `${formatCount(count)} posts`;
+}
 
 export default function SoundDetailScreen() {
   const router = useRouter();
@@ -26,97 +46,110 @@ export default function SoundDetailScreen() {
   const { postId: postIdRaw } = useLocalSearchParams<{ postId: string }>();
   const postId = decodeURIComponent(Array.isArray(postIdRaw) ? postIdRaw[0] : postIdRaw ?? '').trim();
 
-  const { data: source, isPending: sourceLoading } = useQuery({
+  useEffect(() => {
+    if (!postId) return;
+    analytics.track('sound_detail_opened', { sound_post_id: postId });
+  }, [postId]);
+
+  const { data: source, isPending: sourceLoading, isError: sourceError } = useQuery({
     queryKey: postKeys.detail(postId, user?.id ?? null),
     queryFn: () => postsService.getById(postId, user?.id ?? null),
     enabled: postId.length > 0,
   });
 
-  const { data: remixes = [], isPending: remixLoading } = useQuery({
-    queryKey: ['soundRemixes', postId, user?.id ?? ''],
-    queryFn: () => postsService.getPostsUsingSoundSource(postId, 40, user?.id ?? null),
+  const { data: usageCount = 0, isPending: usageLoading } = useQuery({
+    queryKey: ['soundUsageCount', postId],
+    queryFn: () => postsService.getSoundUsageCount(postId),
     enabled: postId.length > 0,
   });
 
-  const [netScore, setNetScore] = useState(0);
-  const [voting, setVoting] = useState(false);
+  const postsQuery = useInfiniteQuery({
+    queryKey: ['soundPosts', postId, user?.id ?? ''],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) =>
+      postsService.getPostsBySound(postId, 24, pageParam, user?.id ?? null),
+    getNextPageParam: (last) => last.nextCursor,
+    enabled: postId.length > 0,
+  });
 
-  const refreshScore = useCallback(async () => {
-    if (!postId) return;
-    const n = await soundVotesService.getNetScore(postId);
-    setNetScore(n);
-  }, [postId]);
+  const gridPosts = useMemo(() => {
+    const fromPages = postsQuery.data?.pages.flatMap((p) => p.posts) ?? [];
+    const seen = new Set<string>();
+    const out: Post[] = [];
+    if (source && !seen.has(source.id)) {
+      seen.add(source.id);
+      out.push(source);
+    }
+    for (const p of fromPages) {
+      if (seen.has(p.id)) continue;
+      seen.add(p.id);
+      out.push(p);
+    }
+    return out;
+  }, [postsQuery.data?.pages, source]);
 
-  useEffect(() => {
-    void refreshScore();
-  }, [refreshScore]);
+  const previewUrl = source?.soundSourceMediaUrl?.trim() || source?.mediaUrl?.trim() || null;
+  const title = source?.soundTitle?.trim() || source?.caption?.trim()?.slice(0, 80) || 'Original sound';
+  const artist = source?.creator.displayName || 'PulseVerse Sound';
+  const thumb = source?.thumbnailUrl?.trim() || source?.mediaUrl?.trim();
 
-  const onVote = async (vote: -1 | 0 | 1) => {
+  const { data: isSaved } = useQuery({
+    queryKey: ['savedSound', user?.id, postId],
+    queryFn: () => savedSoundsService.isSaved(user!.id, postId),
+    enabled: !!user?.id && postId.length > 0,
+    staleTime: 60_000,
+  });
+
+  const toggleSave = useMutation({
+    mutationFn: async () => {
+      if (!user?.id) throw new Error('Not signed in');
+      return savedSoundsService.toggle(user.id, postId);
+    },
+    onSuccess: (nowSaved) => {
+      queryClient.invalidateQueries({ queryKey: ['savedSound', user?.id, postId] });
+      toast.show(nowSaved ? 'Sound saved' : 'Removed from saved sounds', 'success');
+    },
+    onError: (err: unknown) => {
+      const msg = err instanceof Error ? err.message : 'Could not update saved sound';
+      toast.show(msg.length > 120 ? `${msg.slice(0, 117)}…` : msg, 'error');
+    },
+  });
+
+  const openUseSoundMenu = useCallback(() => {
     if (!user?.id) {
-      toast.show('Sign in to vote', 'info');
+      toast.show('Sign in to use this sound', 'info');
+      router.push('/auth/login');
       return;
     }
-    setVoting(true);
-    try {
-      await soundVotesService.upsertVote(user.id, postId, vote);
-      await refreshScore();
-      queryClient.invalidateQueries({ queryKey: ['soundRemixes', postId] });
-      toast.show(vote === 0 ? 'Vote cleared' : 'Thanks — context updated', 'success');
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : 'Vote failed';
-      toast.show(msg.length > 100 ? `${msg.slice(0, 97)}…` : msg, 'error');
-    } finally {
-      setVoting(false);
+    if (!source?.mediaUrl?.trim() && !source?.soundSourceMediaUrl?.trim()) {
+      toast.show('Sound unavailable', 'info');
+      return;
     }
-  };
 
-  const film = () => {
-    router.push(`/create/video?mode=record&soundPostId=${encodeURIComponent(postId)}`);
-  };
+    const runVideo = () => openCreatorWithSound(router, postId, 'sound_detail', 'video');
+    const runPhoto = () => openCreatorWithSound(router, postId, 'sound_detail', 'photo');
 
-  const duetFromSource = () => {
-    router.push(`/create/video-camera?duetPostId=${encodeURIComponent(postId)}`);
-  };
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          options: ['Record video', 'Photo post', 'Cancel'],
+          cancelButtonIndex: 2,
+          title: 'Use this sound',
+        },
+        (i) => {
+          if (i === 0) runVideo();
+          else if (i === 1) runPhoto();
+        },
+      );
+      return;
+    }
 
-  const renderRemix = (item: Post) => {
-    const tUri = item.thumbnailUrl?.trim() || item.mediaUrl?.trim();
-    const rLook = resolveFeedGradeLookId({ videoLookId: item.videoLookId });
-    const rTint = rLook ? tintForLook(rLook) : null;
-    return (
-      <TouchableOpacity
-        key={item.id}
-        style={styles.remixRow}
-        activeOpacity={0.85}
-        onPress={() => router.push(resolvePostViewerHref(item))}
-      >
-        <View style={styles.remixThumb}>
-          {tUri ? (
-            <Image
-              source={{ uri: tUri }}
-              style={StyleSheet.absoluteFillObject}
-              contentFit="cover"
-              {...pulseImageListThumbProps}
-            />
-          ) : (
-            <View style={[StyleSheet.absoluteFillObject, styles.thumbPh]} />
-          )}
-          {rTint ? (
-            <View
-              pointerEvents="none"
-              style={[StyleSheet.absoluteFillObject, { backgroundColor: rTint, zIndex: 2 }]}
-            />
-          ) : null}
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.remixCap} numberOfLines={2}>{item.caption || 'Clip'}</Text>
-          <Text style={styles.remixMeta} numberOfLines={1}>{item.creator.displayName}</Text>
-        </View>
-      </TouchableOpacity>
-    );
-  };
-
-  const thumb = source?.thumbnailUrl?.trim() || source?.mediaUrl?.trim();
-  const title = source?.soundTitle?.trim() || 'Original sound';
+    Alert.alert('Use this sound', undefined, [
+      { text: 'Record video', onPress: runVideo },
+      { text: 'Photo post', onPress: runPhoto },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  }, [user?.id, source, router, postId, toast]);
 
   const heroGradeTint = useMemo(() => {
     if (!source) return null;
@@ -124,154 +157,173 @@ export default function SoundDetailScreen() {
     return id ? tintForLook(id) : null;
   }, [source]);
 
+  const header = (
+    <View style={styles.heroBlock}>
+      <View style={styles.heroRow}>
+        <View style={styles.artWrap}>
+          {thumb ? (
+            <Image
+              source={{ uri: thumb }}
+              style={StyleSheet.absoluteFillObject}
+              contentFit="cover"
+              {...pulseImageFeedHeroProps}
+            />
+          ) : (
+            <View style={[StyleSheet.absoluteFillObject, styles.artPh]}>
+              <Ionicons name="musical-notes" size={28} color={colors.primary.gold} />
+            </View>
+          )}
+          {heroGradeTint ? (
+            <View
+              pointerEvents="none"
+              style={[StyleSheet.absoluteFillObject, { backgroundColor: heroGradeTint }]}
+            />
+          ) : null}
+          <SoundPreviewBadge
+            id={`sound-detail-${postId}`}
+            url={previewUrl}
+            size={34}
+            style={styles.previewBadge}
+          />
+        </View>
+        <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+          <Text style={styles.title} numberOfLines={2}>
+            {title}
+          </Text>
+          <Text style={styles.artist} numberOfLines={1}>
+            {artist}
+          </Text>
+          <Text style={styles.usage}>
+            {usageLoading ? '…' : usageLabel(usageCount)}
+          </Text>
+        </View>
+        <TouchableOpacity
+          style={styles.saveBtn}
+          onPress={() => {
+            if (!user?.id) {
+              toast.show('Sign in to save sounds', 'info');
+              return;
+            }
+            toggleSave.mutate();
+          }}
+          accessibilityLabel={isSaved ? 'Remove from saved sounds' : 'Save sound'}
+        >
+          <Ionicons
+            name={isSaved ? 'bookmark' : 'bookmark-outline'}
+            size={22}
+            color={isSaved ? colors.primary.teal : colors.dark.textSecondary}
+          />
+        </TouchableOpacity>
+      </View>
+
+      <Text style={styles.sectionLabel}>Posts using this sound</Text>
+    </View>
+  );
+
+  const footerPad = insets.bottom + 88;
+
+  if (!postId) {
+    return (
+      <View style={styles.container}>
+        <StackScreenHeader insetTop={insets.top} title="Sound" onPressLeft={() => router.back()} />
+        <Text style={styles.muted}>Sound unavailable</Text>
+      </View>
+    );
+  }
+
+  if (sourceLoading) {
+    return (
+      <View style={styles.container}>
+        <StackScreenHeader insetTop={insets.top} title="Sound" onPressLeft={() => router.back()} />
+        <ActivityIndicator size="large" color={colors.primary.teal} style={{ marginTop: spacing['4xl'] }} />
+      </View>
+    );
+  }
+
+  if (sourceError || !source) {
+    return (
+      <View style={styles.container}>
+        <StackScreenHeader insetTop={insets.top} title="Sound" onPressLeft={() => router.back()} />
+        <Text style={styles.muted}>Sound unavailable</Text>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <StackScreenHeader insetTop={insets.top} title="Sound" onPressLeft={() => router.back()} />
-      {!postId ? (
-        <Text style={styles.muted}>Missing sound id.</Text>
-      ) : sourceLoading || !source ? (
-        <ActivityIndicator size="large" color={colors.primary.teal} style={{ marginTop: spacing['4xl'] }} />
-      ) : (
-        <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]}>
-          <View style={styles.hero}>
-            <View style={styles.heroThumb}>
-              {thumb ? (
-                <Image
-                  source={{ uri: thumb }}
-                  style={StyleSheet.absoluteFillObject}
-                  contentFit="cover"
-                  {...pulseImageFeedHeroProps}
-                />
-              ) : (
-                <View style={[StyleSheet.absoluteFillObject, styles.thumbPh]} />
-              )}
-              {heroGradeTint ? (
-                <View
-                  pointerEvents="none"
-                  style={[StyleSheet.absoluteFillObject, { backgroundColor: heroGradeTint, zIndex: 2 }]}
-                />
-              ) : null}
-            </View>
-            <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
-              <Text style={styles.title} numberOfLines={2}>{title}</Text>
-              <Text style={styles.meta} numberOfLines={1}>{source.creator.displayName}</Text>
-              <Text style={styles.scoreLine}>Context score: {netScore > 0 ? `+${netScore}` : netScore}</Text>
-            </View>
-          </View>
 
-          <Text style={styles.sectionLabel}>Clinical / educational context?</Text>
-          <Text style={styles.hint}>
-            Peer votes help surface whether this audio is appropriate in a professional setting. This is not medical advice.
-          </Text>
-          <View style={styles.voteRow}>
-            <TouchableOpacity
-              style={[styles.voteBtn, styles.voteDown]}
-              disabled={voting}
-              onPress={() => onVote(-1)}
-              accessibilityLabel="Not appropriate for clinical context"
-            >
-              <Text style={styles.voteBtnText}>−1</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.voteBtn, styles.voteNeutral]}
-              disabled={voting}
-              onPress={() => onVote(0)}
-              accessibilityLabel="Clear my vote"
-            >
-              <Text style={styles.voteBtnText}>0</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.voteBtn, styles.voteUp]}
-              disabled={voting}
-              onPress={() => onVote(1)}
-              accessibilityLabel="Appropriate for clinical context"
-            >
-              <Text style={styles.voteBtnText}>+1</Text>
-            </TouchableOpacity>
-          </View>
+      <SoundPostsGrid
+        posts={gridPosts}
+        onPressPost={(item) => router.push(resolvePostViewerHref(item))}
+        onEndReached={() => {
+          if (postsQuery.hasNextPage && !postsQuery.isFetchingNextPage) {
+            void postsQuery.fetchNextPage();
+          }
+        }}
+        loadingMore={postsQuery.isFetchingNextPage}
+        ListHeaderComponent={header}
+        contentPaddingBottom={footerPad}
+      />
 
-          <TouchableOpacity style={styles.primaryBtn} onPress={film} activeOpacity={0.88}>
-            <Text style={styles.primaryBtnText}>Film with this sound</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.secondaryBtn} onPress={duetFromSource} activeOpacity={0.88}>
-            <Text style={styles.secondaryBtnText}>Duet with this clip</Text>
-          </TouchableOpacity>
-
-          <Text style={[styles.sectionLabel, { marginTop: spacing.lg }]}>Clips using this sound</Text>
-          {remixLoading ? (
-            <ActivityIndicator color={colors.primary.teal} style={{ marginTop: spacing.md }} />
-          ) : (
-            <View style={styles.remixList}>{remixes.map(renderRemix)}</View>
-          )}
-        </ScrollView>
-      )}
+      <LinearGradient
+        colors={['rgba(8,12,22,0)', 'rgba(8,12,22,0.92)', colors.dark.bg]}
+        style={[styles.ctaWrap, { paddingBottom: insets.bottom + 12 }]}
+        pointerEvents="box-none"
+      >
+        <TouchableOpacity style={styles.ctaBtn} activeOpacity={0.88} onPress={openUseSoundMenu}>
+          <Ionicons name="musical-notes" size={18} color={colors.dark.text} />
+          <Text style={styles.ctaText}>Use this sound</Text>
+        </TouchableOpacity>
+      </LinearGradient>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.dark.bg },
-  body: { paddingHorizontal: layout.screenPadding, paddingTop: spacing.md, gap: spacing.md },
   muted: { ...typography.body, color: colors.dark.textMuted, padding: layout.screenPadding },
-  hero: { flexDirection: 'row', gap: 14, alignItems: 'center' },
-  heroThumb: {
+  heroBlock: { paddingTop: spacing.sm, paddingBottom: spacing.md, gap: spacing.sm },
+  heroRow: { flexDirection: 'row', gap: 14, alignItems: 'center' },
+  artWrap: {
     width: 88,
     height: 88,
-    borderRadius: 14,
-    backgroundColor: colors.dark.cardAlt,
+    borderRadius: borderRadius.lg,
     overflow: 'hidden',
+    backgroundColor: colors.dark.cardAlt,
   },
-  thumbPh: { backgroundColor: colors.dark.border },
+  artPh: { alignItems: 'center', justifyContent: 'center' },
+  previewBadge: { position: 'absolute', right: 6, bottom: 6 },
   title: { ...typography.h3, color: colors.dark.text },
-  meta: { ...typography.bodySmall, color: colors.dark.textMuted },
-  scoreLine: { ...typography.caption, color: colors.primary.teal, fontWeight: '700' },
-  sectionLabel: { ...typography.sectionLabel, color: colors.dark.text },
-  hint: { ...typography.caption, color: colors.dark.textMuted, lineHeight: 18 },
-  voteRow: { flexDirection: 'row', gap: 10 },
-  voteBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 12,
+  artist: { ...typography.bodySmall, color: colors.dark.textSecondary },
+  usage: { ...typography.caption, color: colors.primary.teal, fontWeight: '700' },
+  saveBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.dark.cardAlt,
     borderWidth: 1,
     borderColor: colors.dark.border,
   },
-  voteDown: { backgroundColor: '#EF444422' },
-  voteNeutral: { backgroundColor: colors.dark.cardAlt },
-  voteUp: { backgroundColor: colors.primary.teal + '33' },
-  voteBtnText: { fontSize: 16, fontWeight: '800', color: colors.dark.text },
-  primaryBtn: {
-    marginTop: spacing.sm,
-    paddingVertical: 14,
-    borderRadius: 14,
-    backgroundColor: colors.primary.teal,
-    alignItems: 'center',
+  sectionLabel: { ...typography.sectionLabel, color: colors.dark.text, marginTop: spacing.sm },
+  ctaWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: 24,
   },
-  primaryBtnText: { fontSize: 15, fontWeight: '800', color: colors.dark.text },
-  secondaryBtn: {
-    paddingVertical: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.primary.teal,
-    alignItems: 'center',
-  },
-  secondaryBtnText: { fontSize: 14, fontWeight: '800', color: colors.primary.teal },
-  remixList: { gap: 0 },
-  remixRow: {
+  ctaBtn: {
     flexDirection: 'row',
-    gap: 10,
-    paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.dark.border,
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 14,
+    borderRadius: borderRadius.xl,
+    backgroundColor: colors.primary.teal,
   },
-  remixThumb: {
-    width: 48,
-    height: 48,
-    borderRadius: 8,
-    backgroundColor: colors.dark.cardAlt,
-    overflow: 'hidden',
-  },
-  remixCap: { ...typography.body, color: colors.dark.text, fontSize: 14 },
-  remixMeta: { ...typography.caption, color: colors.dark.textMuted },
+  ctaText: { fontSize: 15, fontWeight: '800', color: colors.dark.text },
 });

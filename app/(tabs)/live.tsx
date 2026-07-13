@@ -44,6 +44,7 @@ import { HappeningNowEmptyState } from '@/components/live/hub/HappeningNowEmptyS
 import { filterActiveLiveStreams, useLiveDiscoveryStaleTick } from '@/lib/live/activeLiveStreams';
 import { isDemoLiveStreamId } from '@/lib/liveDemoStreams';
 import { useLiveHubRealtimeRefresh } from '@/hooks/useLiveHubRealtimeRefresh';
+import { useAppTheme } from '@/hooks/useAppTheme';
 import { useToast } from '@/components/ui/Toast';
 import type { LiveStream } from '@/types';
 import { analytics } from '@/lib/analytics';
@@ -53,22 +54,23 @@ import { streamsLiveService } from '@/services/supabase';
 function LivePrelaunchPlaceholder() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { currentTheme: theme } = useAppTheme();
 
   return (
-    <SafeAreaView style={styles.safeRoot} edges={['top']}>
-      <View style={styles.container}>
+    <SafeAreaView style={[styles.safeRoot, { backgroundColor: theme.background }]} edges={['top']}>
+      <View style={[styles.container, { backgroundColor: theme.background }]}>
         <View style={styles.prelaunchHeader}>
           <View style={styles.headerSideBtn} />
           <View style={styles.headerCenter}>
             <View style={styles.headerTitleBlock}>
               <View style={styles.headerTitleRow}>
-                <Text style={styles.prelaunchHeaderTitle}>Live</Text>
+                <Text style={[styles.prelaunchHeaderTitle, { color: theme.text }]}>Live</Text>
                 <View style={styles.headerLivePill}>
                   <View style={styles.headerLivePulse} />
                   <Text style={styles.headerLivePillTxt}>LIVE</Text>
                 </View>
               </View>
-              <Text style={styles.headerSubtitle}>Real conversations. Real impact.</Text>
+              <Text style={[styles.headerSubtitle, { color: theme.textMuted }]}>Real conversations. Real impact.</Text>
             </View>
           </View>
           <View style={styles.headerSideBtn} />
@@ -98,6 +100,15 @@ export default function LiveScreen() {
 function LiveHubScreen() {
   const router = useRouter();
   const { user } = useAuth();
+  const { currentTheme: theme } = useAppTheme();
+  const liveTheme = useMemo(
+    () => ({
+      safeRoot: { backgroundColor: theme.background },
+      container: { backgroundColor: theme.background },
+      viewAllLink: { color: theme.accent },
+    }),
+    [theme],
+  );
   const params = useLocalSearchParams<{ tab?: string | string[]; section?: string | string[] }>();
   const insets = useSafeAreaInsets();
   const showToast = useToast((s) => s.show);
@@ -286,8 +297,8 @@ function LiveHubScreen() {
   }, [scrollToHubSection]);
 
   return (
-    <SafeAreaView style={styles.safeRoot} edges={['top']}>
-      <View style={styles.container}>
+    <SafeAreaView style={[styles.safeRoot, liveTheme.safeRoot]} edges={['top']}>
+      <View style={[styles.container, liveTheme.container, { position: 'relative' }]}>
         <LiveHubHeader
           compact={headerCompact}
           onSearch={() => router.push('/search')}
@@ -352,7 +363,7 @@ function LiveHubScreen() {
                 rightSlot={
                   happeningNow.length > 0 && trendingLive.length > 0 ? (
                     <Pressable onPress={viewAllTrending} hitSlop={8}>
-                      <Text style={styles.viewAllLink}>View all</Text>
+                      <Text style={[styles.viewAllLink, liveTheme.viewAllLink]}>View all</Text>
                     </Pressable>
                   ) : null
                 }
@@ -420,7 +431,7 @@ function LiveHubScreen() {
                   style={[styles.pvSectionPad, styles.pvHeaderBreathing]}
                   rightSlot={
                     <Pressable onPress={() => setTab('shop')} hitSlop={8}>
-                      <Text style={styles.viewAllLink}>View all</Text>
+                      <Text style={[styles.viewAllLink, liveTheme.viewAllLink]}>View all</Text>
                     </Pressable>
                   }
                 />
@@ -448,7 +459,7 @@ function LiveHubScreen() {
                   style={[styles.pvSectionPad, styles.pvHeaderBreathing]}
                   rightSlot={
                     <Pressable onPress={() => router.push('/discover')} hitSlop={8}>
-                      <Text style={styles.viewAllLink}>View all</Text>
+                      <Text style={[styles.viewAllLink, liveTheme.viewAllLink]}>View all</Text>
                     </Pressable>
                   }
                 />
@@ -485,7 +496,7 @@ function LiveHubScreen() {
                   rightSlot={
                     !showAllUpcoming && (data?.upcoming?.length ?? 0) > upcomingPreview.length ? (
                       <Pressable onPress={viewAllUpcoming} hitSlop={8}>
-                        <Text style={styles.viewAllLink}>View all sessions</Text>
+                        <Text style={[styles.viewAllLink, liveTheme.viewAllLink]}>View all sessions</Text>
                       </Pressable>
                     ) : null
                   }

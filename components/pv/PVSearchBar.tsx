@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -14,6 +14,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { pulseverse, pvKit, spacing, pvCardRimBloom } from '@/theme';
 import { colors } from '@/theme/colors';
+import { useAppTheme } from '@/hooks/useAppTheme';
+import { isLightAppThemeKey } from '@/theme/appThemes';
 
 export type PVSearchBarProps = {
   value: string;
@@ -23,6 +25,8 @@ export type PVSearchBarProps = {
   onClear?: () => void;
   /** Trailing control (e.g. filter) — renders before clear. */
   endSlot?: React.ReactNode;
+  /** When true, uses soft theme input surfaces on light palettes. */
+  themed?: boolean;
 } & Omit<TextInputProps, 'style' | 'value' | 'onChangeText' | 'placeholder'>;
 
 const S = pvKit.search;
@@ -35,50 +39,84 @@ export function PVSearchBar({
   style,
   onClear,
   endSlot,
+  themed = false,
   ...rest
 }: PVSearchBarProps) {
+  const { currentTheme: theme } = useAppTheme();
+  const light = themed && isLightAppThemeKey(theme.key);
+  const shell = useMemo(() => {
+    if (!light) return null;
+    return {
+      borderColor: theme.border,
+      backgroundColor: theme.inputBackground,
+      iconColor: theme.primary,
+      textColor: theme.text,
+      placeholderColor: theme.textMuted,
+      clearColor: theme.textMuted,
+      shadow:
+        Platform.OS === 'ios'
+          ? {
+              shadowColor: theme.shadow,
+              shadowOpacity: 0.12,
+              shadowRadius: 10,
+              shadowOffset: { width: 0, height: 4 },
+            }
+          : { elevation: 2 },
+    };
+  }, [light, theme]);
+
   const lift =
-    Platform.OS === 'ios'
+    shell?.shadow ??
+    (Platform.OS === 'ios'
       ? {
           shadowColor: '#020617',
           shadowOpacity: 0.42,
           shadowRadius: 18,
           shadowOffset: { width: 0, height: 8 },
         }
-      : { elevation: 6 };
+      : { elevation: 6 });
 
   return (
-    <View style={[styles.shadowWrap, lift, pvCardRimBloom(), style]}>
-      <View style={styles.clip}>
-        <LinearGradient
-          colors={[S.fillInner, S.fill]}
-          start={{ x: 0.5, y: 0 }}
-          end={{ x: 0.5, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-        <LinearGradient
-          colors={['rgba(34,211,238,0.12)', 'transparent']}
-          start={{ x: 0.5, y: 0 }}
-          end={{ x: 0.5, y: 0.65 }}
-          style={styles.topGloss}
-          pointerEvents="none"
-        />
-        <View style={styles.innerHairline} pointerEvents="none" />
+    <View style={[styles.shadowWrap, lift, !light && pvCardRimBloom(), style]}>
+      <View style={[styles.clip, light && shell ? { borderColor: shell.borderColor, backgroundColor: shell.backgroundColor, borderWidth: 1 } : null]}>
+        {!light ? (
+          <>
+            <LinearGradient
+              colors={[S.fillInner, S.fill]}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <LinearGradient
+              colors={['rgba(34,211,238,0.12)', 'transparent']}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 0.65 }}
+              style={styles.topGloss}
+              pointerEvents="none"
+            />
+            <View style={styles.innerHairline} pointerEvents="none" />
+          </>
+        ) : null}
         <View style={styles.row}>
-          <Ionicons name="search" size={21} color={pulseverse.electricSoft} style={styles.icon} />
+          <Ionicons
+            name="search"
+            size={21}
+            color={shell?.iconColor ?? pulseverse.electricSoft}
+            style={styles.icon}
+          />
           <TextInput
             value={value}
             onChangeText={onChangeText}
             placeholder={placeholder}
-            placeholderTextColor={S.placeholder}
-            selectionColor={pulseverse.electric}
-            style={styles.input}
+            placeholderTextColor={shell?.placeholderColor ?? S.placeholder}
+            selectionColor={shell?.iconColor ?? pulseverse.electric}
+            style={[styles.input, shell ? { color: shell.textColor } : null]}
             {...rest}
           />
           {endSlot}
           {onClear && value.length > 0 ? (
             <Pressable onPress={onClear} hitSlop={10} accessibilityLabel="Clear search" style={styles.clearHit}>
-              <Ionicons name="close-circle" size={22} color={colors.dark.textMuted} />
+              <Ionicons name="close-circle" size={22} color={shell?.clearColor ?? colors.dark.textMuted} />
             </Pressable>
           ) : null}
         </View>
@@ -93,47 +131,83 @@ export function PVSearchBarTrigger({
   placeholder = 'Search',
   style,
   accessibilityLabel,
+  themed = false,
 }: {
   onPress: () => void;
   placeholder?: string;
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
+  themed?: boolean;
 }) {
+  const { currentTheme: theme } = useAppTheme();
+  const light = themed && isLightAppThemeKey(theme.key);
+  const shell = useMemo(() => {
+    if (!light) return null;
+    return {
+      borderColor: theme.border,
+      backgroundColor: theme.inputBackground,
+      iconColor: theme.primary,
+      placeholderColor: theme.textMuted,
+      shadow:
+        Platform.OS === 'ios'
+          ? {
+              shadowColor: theme.shadow,
+              shadowOpacity: 0.12,
+              shadowRadius: 10,
+              shadowOffset: { width: 0, height: 4 },
+            }
+          : { elevation: 2 },
+    };
+  }, [light, theme]);
+
   const lift =
-    Platform.OS === 'ios'
+    shell?.shadow ??
+    (Platform.OS === 'ios'
       ? {
           shadowColor: '#020617',
           shadowOpacity: 0.42,
           shadowRadius: 18,
           shadowOffset: { width: 0, height: 8 },
         }
-      : { elevation: 6 };
+      : { elevation: 6 });
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? placeholder}
-      style={[styles.shadowWrap, lift, pvCardRimBloom(), style]}
+      style={[styles.shadowWrap, lift, !light && pvCardRimBloom(), style]}
     >
-      <View style={styles.clip}>
-        <LinearGradient
-          colors={[S.fillInner, S.fill]}
-          start={{ x: 0.5, y: 0 }}
-          end={{ x: 0.5, y: 1 }}
-          style={StyleSheet.absoluteFill}
-        />
-        <LinearGradient
-          colors={['rgba(34,211,238,0.12)', 'transparent']}
-          start={{ x: 0.5, y: 0 }}
-          end={{ x: 0.5, y: 0.65 }}
-          style={styles.topGloss}
-          pointerEvents="none"
-        />
-        <View style={styles.innerHairline} pointerEvents="none" />
+      <View style={[styles.clip, light && shell ? { borderColor: shell.borderColor, backgroundColor: shell.backgroundColor, borderWidth: 1 } : null]}>
+        {!light ? (
+          <>
+            <LinearGradient
+              colors={[S.fillInner, S.fill]}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+            <LinearGradient
+              colors={['rgba(34,211,238,0.12)', 'transparent']}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 0.65 }}
+              style={styles.topGloss}
+              pointerEvents="none"
+            />
+            <View style={styles.innerHairline} pointerEvents="none" />
+          </>
+        ) : null}
         <View style={styles.row}>
-          <Ionicons name="search" size={21} color={pulseverse.electricSoft} style={styles.icon} />
-          <Text style={styles.triggerPlaceholder} numberOfLines={1}>
+          <Ionicons
+            name="search"
+            size={21}
+            color={shell?.iconColor ?? pulseverse.electricSoft}
+            style={styles.icon}
+          />
+          <Text
+            style={[styles.triggerPlaceholder, shell ? { color: shell.placeholderColor } : null]}
+            numberOfLines={1}
+          >
             {placeholder}
           </Text>
         </View>

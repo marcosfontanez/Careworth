@@ -123,7 +123,7 @@ export function useLiveKitSession({
       return;
     }
 
-    if (!isHost && !livekitRoomName?.trim()) {
+    if (!isHost && !livekitRoomName?.trim() && !streamId.trim()) {
       setToken(null);
       setServerUrl(null);
       setError('This live is unavailable right now.');
