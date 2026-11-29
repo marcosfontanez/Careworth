@@ -6,6 +6,10 @@ import { getPublicSiteUrl } from "@/lib/site-url";
 
 const staticPaths = [
   "/",
+  "/games",
+  "/games/kid-niki",
+  "/games/kid-niki/privacy",
+  "/games/kid-niki/support",
   "/about",
   "/advertisers",
   "/changelog",

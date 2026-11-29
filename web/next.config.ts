@@ -67,6 +67,7 @@ const nextConfig: NextConfig = {
   /** Legacy staff URLs from before `/admin/merchandising` consolidation. */
   async redirects() {
     return [
+      { source: "/", destination: "/games", permanent: false },
       {
         source: "/admin/shop-catalog",
         destination: "/admin/merchandising?section=shop",
@@ -80,6 +81,14 @@ const nextConfig: NextConfig = {
       { source: "/circles", destination: "/features/circles", permanent: true },
       { source: "/live", destination: "/features/live", permanent: true },
       { source: "/creator-hub", destination: "/features", permanent: false },
+    ];
+  },
+  async rewrites() {
+    return [
+      { source: "/games", destination: "/games/index.html" },
+      { source: "/games/kid-niki", destination: "/games/kid-niki.html" },
+      { source: "/games/kid-niki/support", destination: "/games/support.html" },
+      { source: "/games/kid-niki/privacy", destination: "/games/privacy.html" },
     ];
   },
   async headers() {
