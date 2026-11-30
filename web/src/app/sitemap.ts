@@ -5,11 +5,6 @@ import { answerPagePath, getAnswerSlugs } from "@/lib/marketing-copy/answer-page
 import { getPublicSiteUrl } from "@/lib/site-url";
 
 const staticPaths = [
-  "/",
-  "/games",
-  "/games/kid-niki",
-  "/games/kid-niki/privacy",
-  "/games/kid-niki/support",
   "/about",
   "/advertisers",
   "/changelog",
@@ -47,10 +42,29 @@ export default function sitemap(): MetadataRoute.Sitemap {
   }
   const base = getPublicSiteUrl();
   const lastModified = new Date();
-  return paths.map((path) => ({
-    url: `${base}${path}`,
-    lastModified,
-    changeFrequency: path === "/" ? ("daily" as const) : ("weekly" as const),
-    priority: path === "/" ? 1 : 0.7,
-  }));
+  const gamePage = `${base}/games/kid-niki`;
+  const media = `${base}/games/media`;
+  return [
+    { url: `${base}/games`, images: [`${media}/sanctuary.webp`] },
+    {
+      url: gamePage,
+      images: [
+        `${media}/journey/guard.webp`,
+        `${media}/journey/death-breath.webp`,
+        `${media}/journey/golden-temple.webp`,
+        `${media}/journey/seven-bosses.webp`,
+        `${media}/pc/silver-bell.webp`,
+        `${media}/forged-shuriken.webp`,
+      ],
+    },
+    { url: `${gamePage}/trailer`, images: [`${media}/journey/guard.webp`] },
+    { url: `${gamePage}/privacy` },
+    { url: `${gamePage}/support` },
+    ...paths.map((path) => ({
+      url: `${base}${path}`,
+      lastModified,
+      changeFrequency: "weekly" as const,
+      priority: 0.7,
+    })),
+  ];
 }

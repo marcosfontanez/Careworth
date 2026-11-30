@@ -68,6 +68,9 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/", destination: "/games", permanent: false },
+      { source: "/games/index.html", destination: "/games", permanent: true },
+      { source: "/games/kid-niki.html", destination: "/games/kid-niki", permanent: true },
+      { source: "/games/kid-niki-trailer.html", destination: "/games/kid-niki/trailer", permanent: true },
       {
         source: "/admin/shop-catalog",
         destination: "/admin/merchandising?section=shop",
@@ -87,6 +90,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/games", destination: "/games/index.html" },
       { source: "/games/kid-niki", destination: "/games/kid-niki.html" },
+      { source: "/games/kid-niki/trailer", destination: "/games/kid-niki-trailer.html" },
       { source: "/games/kid-niki/support", destination: "/games/support.html" },
       { source: "/games/kid-niki/privacy", destination: "/games/privacy.html" },
     ];
