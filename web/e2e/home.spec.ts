@@ -1,8 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("Marketing", () => {
-  test("home loads with PulseVerse title", async ({ page }) => {
-    await page.goto("/");
-    await expect(page).toHaveTitle(/PulseVerse/i);
-  });
+test("home redirects to Pulse Verse Games", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/games$/);
+  await expect(page).toHaveTitle("Games | Pulse Verse Games");
 });
