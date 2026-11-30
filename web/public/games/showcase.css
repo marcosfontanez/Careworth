@@ -126,3 +126,40 @@ body:has(dialog[open]) { overflow: hidden; }
   .filters button { padding: 9px 10px; }
   .viewer-head, .viewer-foot { padding: 8px; }
 }
+
+.platforms { border-block: 1px solid var(--line); background: #10262c; }
+.platform-inner { display: flex; gap: 3vw; align-items: center; padding-block: 20px; }
+.platform-inner h2 { min-width: max-content; font-size: 1.5rem; }
+.platform-list { margin: 0; flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); }
+.platform-list > div { padding-left: clamp(12px,2.2vw,34px); border-left: 1px solid #526160; }
+.platform-list dt { color: var(--muted); font-size: .83rem; }
+.platform-list dd { margin: 2px 0 0; font-weight: 600; }
+.platform-list dd a { color: var(--gold); }
+.pc-showcase, .pc-teaser { background: linear-gradient(120deg,#102833,#111c2c 75%); border-block: 1px solid #354652; }
+.pc-showcase .kicker, .pc-teaser .kicker { margin-bottom: 10px; }
+.pc-film { display: grid; grid-template-columns: minmax(0,2.3fr) minmax(230px,1fr); align-items: stretch; border: 1px solid #435362; border-radius: 7px; overflow: hidden; background: #142633; }
+.pc-film video { height: auto; background: #030909; align-self: center; }
+.pc-film-note { display: flex; flex-direction: column; justify-content: center; padding: clamp(16px,3vw,42px); }
+.pc-film-note h3, .pc-gallery-head h3 { line-height: 1.08; font: 500 clamp(1.65rem,2.8vw,2.65rem)/1.08 var(--display); letter-spacing: -.035em; margin: 8px 0; }
+.pc-film-note p:last-child, .pc-gallery-head p, .teaser-inner > div > p:not(.kicker) { color: var(--muted); margin: 6px 0 0; }
+.pc-gallery-head { margin: 34px 0 18px; }
+.pc-gallery-head h3 { font-size: clamp(1.5rem,2.2vw,2.1rem); }
+.pc-shot .frame img { aspect-ratio: 16/9; }
+.teaser-inner { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: clamp(18px,4vw,64px); align-items: center; padding-block: 38px; }
+.teaser-image img { width: 100%; height: auto; display: block; border-radius: 6px; border: 1px solid #435362; }
+.teaser-inner .button { margin-top: 16px; }
+@media(max-width:850px) {
+  .platform-inner { display: block; }
+  .platform-list { margin-top: 12px; }
+  .platform-list > div:first-child { padding-left: 0; border: 0; }
+  .pc-film { grid-template-columns: 1fr; }
+  .pc-film-note { padding: 16px 20px 20px; }
+  .pc-film-note .shot-meta { margin: 0; }
+}
+@media(max-width:600px) {
+  .platform-list { display: block; }
+  .platform-list > div, .platform-list > div:first-child { display: grid; grid-template-columns: 6.25rem 1fr; align-items: baseline; border: 0; padding: 8px 0; }
+  .platform-list > div + div { border-top: 1px solid var(--line); }
+  .platform-list dd { margin: 0; }
+  .teaser-inner { grid-template-columns: minmax(0,1fr); }
+}

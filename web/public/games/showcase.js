@@ -26,11 +26,19 @@ for (const choice of clipChoices) {
 }
 
 const filters = document.querySelector(".filters");
-const shots = Array.from(document.querySelectorAll(".shot"));
+const mobileShots = Array.from(document.querySelectorAll("#screenshots .shot"));
+const pcShots = Array.from(document.querySelectorAll("#pc-shots .shot"));
 const viewer = document.querySelector("#viewer");
 const preview = document.querySelector("#full-image");
-let visibleShots = shots;
+let visibleShots = [];
 let selection = 0;
+
+const videos = Array.from(document.querySelectorAll("video"));
+for (const video of videos) {
+  video.addEventListener("play", () => {
+    for (const other of videos) if (other !== video) other.pause();
+  });
+}
 
 filters.hidden = false;
 filters.addEventListener("click", event => {
@@ -40,9 +48,8 @@ filters.addEventListener("click", event => {
   for (const button of filters.querySelectorAll("button")) {
     button.setAttribute("aria-pressed", String(button === filter));
   }
-  for (const shot of shots) shot.hidden = group !== "all" && shot.dataset.group !== group;
-  visibleShots = shots.filter(shot => !shot.hidden);
-  document.querySelector("#gallery-count").textContent = visibleShots.length + " screenshots";
+  for (const shot of mobileShots) shot.hidden = group !== "all" && shot.dataset.group !== group;
+  document.querySelector("#gallery-count").textContent = mobileShots.filter(shot => !shot.hidden).length + " screenshots";
 });
 
 function showShot(index) {
@@ -56,10 +63,11 @@ function showShot(index) {
 }
 
 if (typeof viewer.showModal === "function") {
-  for (const shot of shots) {
+  for (const shot of [...mobileShots, ...pcShots]) {
     shot.querySelector("a").addEventListener("click", event => {
       if (!normalClick(event)) return;
       event.preventDefault();
+      visibleShots = pcShots.includes(shot) ? pcShots : mobileShots.filter(item => !item.hidden);
       showShot(visibleShots.indexOf(shot));
       viewer.showModal();
     });
