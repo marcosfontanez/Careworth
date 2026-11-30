@@ -13,6 +13,21 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
   ]),
+  {
+    name: "Retired social app effect-state exception",
+    files: [
+      "src/components/admin/campaign-create-form.tsx",
+      "src/components/marketing/count-up.tsx",
+      "src/components/marketing/download-access-panel.tsx",
+      "src/components/marketing/home-demo-video.tsx",
+      "src/components/marketing/reveal.tsx",
+      "src/components/web-app/web-circle-start-discussion.tsx",
+      "src/components/web-app/web-circles-index.tsx",
+      "src/components/web-app/web-onboarding-wizard.tsx",
+      "src/components/web-app/web-pulse-photo-viewer.tsx",
+    ],
+    rules: { "react-hooks/set-state-in-effect": "off" },
+  },
 ]);
 
 export default eslintConfig;

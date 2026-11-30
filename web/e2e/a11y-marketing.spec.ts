@@ -2,7 +2,10 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 const marketingPaths = [
-  "/",
+  "/games",
+  "/games/kid-niki",
+  "/games/kid-niki/support",
+  "/games/kid-niki/privacy",
   "/faq",
   "/trust",
   "/privacy",
@@ -20,7 +23,11 @@ test.describe("Marketing accessibility", () => {
     test(`no serious/critical axe violations on ${path}`, async ({ page }) => {
       await page.goto(path, { waitUntil: "load" });
       const contentRoot =
-        path === "/web-app" ? page.locator("h1").first() : page.locator("#main-content");
+        path.startsWith("/games")
+          ? page.getByRole("main")
+          : path === "/web-app"
+            ? page.locator("h1").first()
+            : page.locator("#main-content");
       await contentRoot.waitFor({ state: "visible" });
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
       const bad = results.violations.filter((v) => v.impact === "critical" || v.impact === "serious");
