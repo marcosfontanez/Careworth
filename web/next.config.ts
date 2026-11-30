@@ -89,6 +89,8 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       { source: "/games", destination: "/games/index.html" },
+      { source: "/games/lexisphere", destination: "/games/lexisphere.html" },
+      { source: "/games/magnetlings", destination: "/games/magnetlings.html" },
       { source: "/games/kid-niki", destination: "/games/kid-niki.html" },
       { source: "/games/kid-niki/trailer", destination: "/games/kid-niki-trailer.html" },
       { source: "/games/kid-niki/support", destination: "/games/support.html" },

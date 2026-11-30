@@ -46,6 +46,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const media = `${base}/games/media`;
   return [
     { url: `${base}/games`, images: [`${media}/sanctuary.webp`] },
+    { url: `${base}/games/lexisphere`, images: [`${media}/lexisphere.webp`] },
+    { url: `${base}/games/magnetlings`, images: [`${media}/magnetlings.webp`] },
     {
       url: gamePage,
       images: [
