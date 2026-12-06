@@ -176,6 +176,20 @@ body:has(dialog[open]) { overflow: hidden; }
 .watch-main h1 { font-size: clamp(2.15rem, 5vw, 4.1rem); line-height: 1.04; letter-spacing: -.04em; }
 .watch-main video { height: auto; margin: 1.25rem 0; border: 1px solid var(--line); border-radius: 8px; }
 .watch-main > p:not(.kicker) { max-width: 68ch; color: var(--muted); }
+.roots-intro { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.4fr); gap: 1.25rem 3rem; align-items: baseline; padding-block: clamp(2rem,4vw,3.5rem); }
+.roots-intro p { margin: 0 0 .65rem; color: var(--muted); max-width: 58ch; }
+.roots-guide { max-width: 800px; }
+.roots-guide h1 { max-width: 20ch; }
+.roots-guide h2 { font-size: clamp(1.7rem,3vw,2.35rem); }
+.roots-guide section { margin-top: 2.25rem; }
+.roots-guide p { max-width: 69ch; line-height: 1.7; }
+.roots-guide p a { color: var(--gold); }
+.roots-guide figure { margin: 1.75rem 0; }
+.roots-guide figure img { display: block; width: 100%; height: auto; border-radius: 6px; }
+.roots-guide figcaption { color: var(--muted); font-size: .9rem; margin-top: .45rem; }
+@media(max-width:700px) {
+  .roots-intro { grid-template-columns: 1fr; gap: .8rem; }
+}
 @media(max-width:550px) {
   .weapon-inner { display: grid; grid-template-columns: 92px minmax(0,1fr); gap: 15px; align-items: start; }
   .weapon-feature p:not(.kicker) { font-size: .92rem; }

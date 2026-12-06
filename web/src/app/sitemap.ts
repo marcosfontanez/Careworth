@@ -41,15 +41,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
     return [];
   }
   const base = getPublicSiteUrl();
-  const lastModified = new Date();
   const gamePage = `${base}/games/kid-niki`;
   const media = `${base}/games/media`;
   return [
-    { url: `${base}/games`, images: [`${media}/sanctuary.webp`] },
+    { url: `${base}/games`, lastModified: "2026-12-06", images: [`${media}/sanctuary.webp`] },
     { url: `${base}/games/lexisphere`, images: [`${media}/lexisphere.webp`] },
     { url: `${base}/games/magnetlings`, images: [`${media}/magnetlings.webp`] },
     {
       url: gamePage,
+      lastModified: "2026-12-06",
       images: [
         `${media}/journey/guard.webp`,
         `${media}/journey/death-breath.webp`,
@@ -59,12 +59,28 @@ export default function sitemap(): MetadataRoute.Sitemap {
         `${media}/forged-shuriken.webp`,
       ],
     },
-    { url: `${gamePage}/trailer`, images: [`${media}/journey/guard.webp`] },
+    {
+      url: `${gamePage}/arcade-nes-guide`,
+      lastModified: "2026-12-06",
+      images: [`${media}/journey/death-breath.webp`],
+    },
+    {
+      url: `${gamePage}/trailer`,
+      lastModified: "2026-12-06",
+      images: [`${media}/journey/guard.webp`],
+      videos: [{
+        title: "Kid Niki: Radical Journey – Android Gameplay Trailer",
+        description: "Watch Niki face a tree guard, cross the cliff bridges and enter the Hidden Shrine.",
+        thumbnail_loc: `${media}/journey/guard.webp`,
+        content_loc: `${media}/journey/gameplay-trailer.mp4?v=forged2`,
+        duration: 24,
+        publication_date: "2026-11-29T20:52:23-05:00",
+      }],
+    },
     { url: `${gamePage}/privacy` },
     { url: `${gamePage}/support` },
     ...paths.map((path) => ({
       url: `${base}${path}`,
-      lastModified,
       changeFrequency: "weekly" as const,
       priority: 0.7,
     })),
