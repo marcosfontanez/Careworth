@@ -175,6 +175,8 @@ body:has(dialog[open]) { overflow: hidden; }
 .watch-main { max-width: 980px; }
 .watch-main h1 { font-size: clamp(2.15rem, 5vw, 4.1rem); line-height: 1.04; letter-spacing: -.04em; }
 .watch-main video { height: auto; margin: 1.25rem 0; border: 1px solid var(--line); border-radius: 8px; }
+.watch-page .watch-main { padding-top: clamp(.75rem,2vw,1.5rem); }
+.watch-page #video { margin-top: 0; max-height: 72svh; background: #030708; }
 .watch-main > p:not(.kicker) { max-width: 68ch; color: var(--muted); }
 .roots-intro { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.4fr); gap: 1.25rem 3rem; align-items: baseline; padding-block: clamp(2rem,4vw,3.5rem); }
 .roots-intro p { margin: 0 0 .65rem; color: var(--muted); max-width: 58ch; }
