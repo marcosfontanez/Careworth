@@ -56,18 +56,6 @@
 .channel h2 { font: 600 clamp(2rem, 3vw, 3.2rem)/1.1 var(--display); letter-spacing: -.025em; gap: .28em; }
 .channel h2 svg { width: .94em; height: .94em; color: var(--red); stroke-width: 2.8; }
 .head h2 svg { fill: currentColor; transform: rotate(10deg); }
-.soon {
-  display: inline-flex;
-  align-items: center;
-  font: 600 .92rem/1 var(--display);
-  letter-spacing: .01em;
-  background: #ffe389;
-  color: #573906;
-  padding: 7px 12px;
-  border-radius: 30px;
-  white-space: nowrap;
-  margin-top: 12px;
-}
 .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px clamp(18px, 2vw, 32px); }
 .card a { display: block; border-radius: 20px; }
 .poster { position: relative; isolation: isolate; }
@@ -85,7 +73,6 @@
 .play { left: 50%; bottom: 50%; transform: translate(-50%,50%); display: grid; place-content: center; background: var(--red); border: 3px solid white; width: 56px; height: 56px; border-radius: 50%; box-shadow: 0 3px 12px #361b155c; }
 .channel h3 { font: 600 clamp(1.4rem, 1.9vw, 1.8rem)/1.2 var(--display); letter-spacing: -.02em; overflow-wrap: anywhere; }
 .card h3 { margin-top: 18px; }
-.card .soon { float: left; margin: 8px 8px 0 0; }
 .card p { min-height: 2em; }
 .card p, .downloads p { margin-top: 7px; color: #355759; font-weight: 500; font-size: 1rem; line-height: 1.55; text-wrap: pretty; }
 .downloads { background: #ddf4e8; padding-block: clamp(36px, 4vw, 60px); }
@@ -151,7 +138,6 @@
   .banner svg { height: 3vw; }
   .head { gap: 7px; margin-bottom: 19px; }
   .channel h2 { font-size: clamp(1.38rem, 6.1vw, 1.85rem); gap: .19em; }
-  .soon { font-size: .87rem; padding: 8px 11px; }
   .head a { font-size: .94rem; }
   .grid { grid-template-columns: minmax(0,1fr); gap: 26px; }
   .poster img { border-radius: 16px; }
@@ -168,7 +154,6 @@
   .brand img { width: 25px; }
   .bar { gap: 2px; }
   .subscribe { padding-inline: 8px; font-size: .82rem; }
-  .soon { font-size: .8rem; }
 }
 @media (max-height: 480px) and (orientation: landscape) {
   .dialog { width: min(94vw, 640px); }

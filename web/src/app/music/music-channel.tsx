@@ -6,17 +6,6 @@ import { ArrowUpRight, Download, Menu, Music2, Play, X } from "lucide-react";
 import { channel, watchUrl, type Video } from "./catalog";
 import styles from "./music.module.css";
 
-// The previews have no private video IDs. Replace each with the public upload
-// automatically when it appears on the channel, keeping the original artwork.
-const christmas = [
-  { title: "Move That Elf!", match: /^move that elf/i, image: "/music/elf.webp", time: "3:14",
-    caption: "Mom finally sits down. Where did that elf go now?" },
-  { title: "Santa’s Got the Hiccups!", match: /santa.*hiccups|hic,? hic,? ho/i, image: "/music/hiccups.webp", time: "2:53",
-    caption: "Clap, stomp and wiggle to cure Santa’s hiccups." },
-  { title: "Tiptoe, Tiptoe… POP!", match: /tiptoe.*pop|bubble wrap trap/i, image: "/music/tiptoe.webp", time: "3:03",
-    caption: "Can Santa sneak past a floor full of bubble wrap?" },
-];
-
 function Brand() {
   return (
     <a className={styles.brand} href="/music">
@@ -89,29 +78,23 @@ function Downloads({ videos }: { videos: Video[] }) {
   );
 }
 
-type Song = { title: string; image: string; caption?: string; time?: string; video?: Video };
-
-function SongCard({ song, play }: { song: Song; play: (video: Video) => void }) {
-  const { video, image, caption, title, time } = song;
-  const picture = (
-    <>
-      <div className={styles.poster}>
-        <Image src={image} alt="" width={896} height={504} unoptimized />
-        {video && <span className={styles.play}><Play size={20} fill="currentColor" /></span>}
-        {time && <span className={styles.duration}>{time}</span>}
-      </div>
-      <h3>{title}</h3>
-    </>
-  );
+function SongCard({ video, play }: { video: Video; play: (video: Video) => void }) {
+  const { image, caption, title, time } = video;
   function watch(event: MouseEvent<HTMLAnchorElement>) {
-    if (!video || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     play(video);
   }
   return (
     <article className={styles.card}>
-      {video ? <a href={watchUrl(video)} onClick={watch}>{picture}</a> : picture}
-      {!video && <span className={styles.soon}>Coming soon</span>}
+      <a href={watchUrl(video)} onClick={watch}>
+        <div className={styles.poster}>
+          <Image src={image} alt="" width={896} height={504} unoptimized />
+          <span className={styles.play}><Play size={20} fill="currentColor" /></span>
+          {time && <span className={styles.duration}>{time}</span>}
+        </div>
+        <h3>{title}</h3>
+      </a>
       {caption && <p>{caption}</p>}
     </article>
   );
@@ -120,10 +103,6 @@ function SongCard({ song, play }: { song: Song; play: (video: Video) => void }) 
 export function MusicChannel({ displayFont, uploads }: { displayFont: string; uploads: Video[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [current, setCurrent] = useState<Video | null>(null);
-  const upcoming = christmas.filter((item) => !uploads.some((video) => item.match.test(video.title)));
-  const songs = uploads.map((video) => ({
-    title: video.title, image: video.image, ...christmas.find((item) => item.match.test(video.title)), video,
-  }));
   function play(video: Video) {
     setCurrent(video);
     dialog.current?.showModal();
@@ -146,8 +125,7 @@ export function MusicChannel({ displayFont, uploads }: { displayFont: string; up
               <a href={channel} target="_blank" rel="noopener noreferrer">View channel <ArrowUpRight size={18} /></a>
             </div>
             <div className={styles.grid}>
-              {songs.map((song) => <SongCard key={song.video.id} song={song} play={play} />)}
-              {upcoming.map((song) => <SongCard key={song.title} song={song} play={play} />)}
+              {uploads.map((video) => <SongCard key={video.id} video={video} play={play} />)}
             </div>
           </section>
         </div>
