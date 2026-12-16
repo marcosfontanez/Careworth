@@ -67,7 +67,6 @@ const nextConfig: NextConfig = {
   /** Legacy staff URLs from before `/admin/merchandising` consolidation. */
   async redirects() {
     return [
-      { source: "/", destination: "/games", permanent: true },
       { source: "/games/index.html", destination: "/games", permanent: true },
       { source: "/games/kid-niki.html", destination: "/games/kid-niki", permanent: true },
       { source: "/games/kid-niki-trailer.html", destination: "/games/kid-niki/trailer", permanent: true },

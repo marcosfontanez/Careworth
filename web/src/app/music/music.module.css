@@ -105,7 +105,7 @@
   .subscribe, .buy { font-size: 1rem; padding-inline: 16px; }
   .card p { font-size: .94rem; }
 }
-@media (max-width: 800px) {
+@media (max-width: 880px) {
   .channel { --bar: 66px; }
   .bar { gap: 12px; }
   .menu { display: grid; place-content: center; order: 3; width: 40px; height: 44px; margin-right: -8px; }

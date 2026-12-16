@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useRef, useState, type MouseEvent } from "react";
 import { ArrowUpRight, Download, Menu, Music2, Play, X } from "lucide-react";
 import { channel, watchUrl, type Video } from "./catalog";
@@ -32,6 +33,7 @@ function Header() {
         <button className={styles.menu} aria-label="Menu" aria-controls="channel-nav" aria-expanded={open}
           ref={toggle} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
         <nav id="channel-nav" data-open={open} aria-label="Main" onClick={() => setOpen(false)}>
+          <Link href="/">Home</Link>
           <a href="#videos">Music videos</a>
           <a href="#downloads">Downloads</a>
           <a href="/games">Games <ArrowUpRight size={16} /></a>

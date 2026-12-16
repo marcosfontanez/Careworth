@@ -44,6 +44,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const gamePage = `${base}/games/kid-niki`;
   const media = `${base}/games/media`;
   return [
+    { url: `${base}/`, images: [`${base}/home/pulseverse.jpg`] },
     { url: `${base}/music`, images: [`${base}/music/songbirds.webp`] },
     { url: `${base}/games`, lastModified: "2026-12-06", images: [`${media}/sanctuary.webp`] },
     { url: `${base}/games/lexisphere`, images: [`${media}/lexisphere.webp`] },
