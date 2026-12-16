@@ -1,13 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata, Viewport } from "next";
-import { ArrowRight, ArrowUpRight, Gamepad2, Mail, Music2, Play, Star } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, AudioLines, Download, Mail, Music2, Star } from "lucide-react";
 
 import { releases, watchUrl } from "./music/catalog";
 import styles from "./home.module.css";
 
-const title = "PulseVerse | Games & Music";
-const description = "Explore arcade adventures, word puzzles and original music videos for the whole family from PulseVerse.";
+const title = "PulseVerse | Entertainment Studio — Games, Music & Animation";
+const description = "PulseVerse is an entertainment studio creating video games, original songs and animated music videos. Explore the games, watch the videos and download music.";
 const image = "/home/pulseverse.jpg";
 
 export const viewport: Viewport = { themeColor: "#070924" };
@@ -25,11 +25,11 @@ export const metadata: Metadata = {
 const destinations = [
   {
     name: "Games", href: "/games", art: "/home/games.webp", theme: styles.games,
-    action: "Explore games", icon: Gamepad2,
+    detail: "Arcade action, word games and puzzle adventures.", action: "Explore games",
   },
   {
     name: "Music", href: "/music", art: "/home/music.webp", theme: styles.music,
-    action: "Watch videos", icon: Play,
+    detail: "Original songs and animated sing-alongs.", action: "Explore music",
   },
 ];
 
@@ -51,6 +51,8 @@ export default function HomePage() {
           <nav aria-label="Main">
             <Link href="/" aria-current="page">Home</Link>
             {destinations.map(({ name, href }) => <a key={href} href={href}>{name}</a>)}
+            <a href="/music#downloads">Downloads</a>
+            <a href="#studio">About</a>
           </nav>
           <a className={styles.contact} href="mailto:support@pulseverse.app" aria-label="Contact PulseVerse">
             <Mail size={17} aria-hidden="true" /><span>Contact us</span>
@@ -59,17 +61,22 @@ export default function HomePage() {
       </header>
       <main id="main-content" tabIndex={-1} className={styles.main}>
         <div className={styles.intro}>
-          <h1>Welcome to <span>PulseVerse</span></h1>
-          <p>Original games and music for the whole family.</p>
+          <Image className={styles.hero} src="/home/studio.webp" alt="" width={2022} height={778} preload unoptimized />
+          <div className={styles.statement}>
+            <p className={styles.eyebrow}><AudioLines size={23} aria-hidden="true" /> Entertainment studio</p>
+            <h1>Pulse<span>Verse</span></h1>
+            <p className={styles.lead}>We create video games, original music and animated stories. Our work ranges from retro arcade adventures to songs that get the whole family moving.</p>
+            <a className={styles.aboutLink} href="#studio">About PulseVerse <ArrowDown size={17} aria-hidden="true" /></a>
+          </div>
         </div>
         <div className={styles.worlds}>
-          {destinations.map(({ name, href, art, theme, action, icon: Icon }) => (
+          {destinations.map(({ name, href, art, theme, action, detail }) => (
             <a key={href} className={`${styles.world} ${theme}`} href={href}>
               <Image src={art} alt="" width={887} height={887} unoptimized preload />
               <div className={styles.copy}>
-                <h2>PulseVerse {name}</h2>
+                <h2><span>PulseVerse </span>{name}</h2>
+                <p>{detail}</p>
                 <span className={styles.action}>
-                  <Icon size={21} fill={Icon === Play ? "currentColor" : "none"} aria-hidden="true" />
                   {action}
                   <ArrowRight size={20} aria-hidden="true" />
                 </span>
@@ -95,7 +102,10 @@ export default function HomePage() {
           </div>
         </section>
         <section className={styles.spotlight} aria-labelledby="music-title">
-          <h2 id="music-title"><Music2 className={styles.note} aria-hidden="true" /> Featured music</h2>
+          <div className={styles.sectionHeader}>
+            <h2 id="music-title"><Music2 className={styles.note} aria-hidden="true" /> Featured music</h2>
+            <a href="/music#downloads"><Download size={17} aria-hidden="true" /> Music downloads</a>
+          </div>
           <div className={styles.collection}>
             {releases.slice(0, 3).map((video) => (
               <a key={video.id} href={watchUrl(video)} target="_blank" rel="noopener noreferrer">
@@ -110,10 +120,22 @@ export default function HomePage() {
             ))}
           </div>
         </section>
+        <section className={styles.studio} id="studio" aria-labelledby="studio-title">
+          <div>
+            <h2 id="studio-title">About PulseVerse</h2>
+            <p>PulseVerse is an entertainment company working across game development, music and animation. We want people to have a part in the story, whether they’re solving a puzzle on their own or singing together in the living room.</p>
+            <p>In <a href="/games/lexisphere">LexiSphere</a>, players turn a globe of letters to uncover words. In <a href="/music#videos">Santa’s Got the Hiccups!</a>, children clap, stomp and freeze to help Santa shake a stubborn case of hiccups.</p>
+          </div>
+          <div className={styles.inquiries}>
+            <h3>Get in touch</h3>
+            <p>For partnerships, press or questions about our games and music, contact the studio.</p>
+            <a href="mailto:support@pulseverse.app">support@pulseverse.app <ArrowUpRight size={18} aria-hidden="true" /></a>
+          </div>
+        </section>
       </main>
       <footer className={styles.footer}>
         <span>© {new Date().getFullYear()} PulseVerse</span>
-        <a href="mailto:support@pulseverse.app">support@pulseverse.app</a>
+        <a href="#main-content">Back to top ↑</a>
       </footer>
     </div>
   );

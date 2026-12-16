@@ -67,7 +67,7 @@ function Downloads({ videos }: { videos: Video[] }) {
         <h2 id="downloads-title"><Download aria-hidden="true" /> Music downloads</h2>
         {available.length > 0 ? (
           <>
-            <p>For parents and grown-ups. Choose a song to see the files and price on Payhip.</p>
+            <p>For parents and caregivers. Each Christmas bundle includes the music video (MP4) and the song in MP3 and WAV formats. Buy and download on Payhip.</p>
             {available.map(({ id, title, product }) => product && (
               <div className={styles.offer} key={id}><h3>{title}</h3><Buy product={product} /></div>
             ))}

@@ -3,26 +3,36 @@ import { channel, releases, watchUrl } from "../src/app/music/catalog";
 
 test("the games page links to the family channel and isolates YouTube playback", async ({ page }) => {
   const home = await page.goto("/games");
-  expect(home?.headers()["content-security-policy"]).not.toContain("youtube-nocookie.com");
+  // Next dev omits the production CSP. Always require it on the managed production server.
+  const policy = home?.headers()["content-security-policy"];
+  if (!process.env.PLAYWRIGHT_SKIP_WEBSERVER) expect(policy).toBeTruthy();
+  expect(policy ?? "").not.toContain("youtube-nocookie.com");
   const link = page.getByRole("link", { name: "Music", exact: true });
   const [response] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith("/music") && r.request().isNavigationRequest()),
     link.click(),
   ]);
   await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(/PulseVerse Music/);
-  if (home?.headers()["content-security-policy"]) {
+  if (policy) {
     expect(response.headers()["content-security-policy"]).toMatch(/frame-src [^;]*https:\/\/www\.youtube-nocookie\.com/);
   }
   await expect(page.getByRole("link", { name: /Subscribe to PulseVerse Music/ })).toHaveAttribute("href", channel + "?sub_confirmation=1");
   await expect(page.locator("iframe[src*='youtube']")).toHaveCount(0);
   await expect(page.locator("main")).not.toContainText(/Count That Crowd|Artax/i);
-  await expect(page.getByRole("heading", { name: "Move That Elf!", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Santa’s Got the Hiccups!" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Tiptoe, Tiptoe… POP!" })).toBeVisible();
+  const library = page.getByRole("region", { name: "Music videos" });
+  await expect(library.getByRole("heading", { name: "Move That Elf!", exact: true })).toBeVisible();
+  await expect(library.getByRole("heading", { name: "Santa’s Got the Hiccups!" })).toBeVisible();
+  await expect(library.getByRole("heading", { name: "Tiptoe, Tiptoe… POP!" })).toBeVisible();
   for (const release of releases) {
-    const card = page.getByRole("link").filter({ hasText: release.title });
+    const card = library.getByRole("link").filter({ hasText: release.title });
     await expect(card).toHaveAttribute("href", watchUrl(release));
     await expect(card.locator("img")).toHaveAttribute("src", release.image);
+    if (release.product) {
+      const offer = page.locator("#downloads h3").filter({ hasText: release.title }).locator("..");
+      const buy = offer.getByRole("link", { name: /Buy download/ });
+      await expect(buy).toHaveAttribute("href", release.product.url);
+      if (release.product.price) await expect(buy).toContainText(release.product.price);
+    }
   }
 });
 
@@ -35,6 +45,7 @@ test("playing a public song requests only its video and closing restores focus",
   await expect(dialog).toBeVisible();
   await expect(dialog.locator("iframe")).toHaveAttribute("src", /^https:\/\/www\.youtube-nocookie\.com\/embed\/keFR70Ty5hI\?/);
   await expect(dialog.getByRole("link", { name: "Open on YouTube" })).toHaveAttribute("href", "https://youtu.be/keFR70Ty5hI");
+  await expect(dialog.getByRole("link", { name: /Buy download/ })).toHaveAttribute("href", "https://payhip.com/b/4Y8hN");
   await page.keyboard.press("Escape");
   await expect(page.locator("iframe[src*='youtube']")).toHaveCount(0);
   await expect(song).toBeFocused();
