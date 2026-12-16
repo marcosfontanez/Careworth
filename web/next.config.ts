@@ -13,7 +13,7 @@ const moduleAliases: Record<string, string> = {
   "tw-animate-css": path.join(webNodeModules, "tw-animate-css"),
 };
 
-function securityHeaders(mode: "default" | "webAppEmbed"): { key: string; value: string }[] {
+function securityHeaders(mode: "default" | "webAppEmbed" | "music"): { key: string; value: string }[] {
   const permissionsPolicy =
     mode === "webAppEmbed"
       ? webAppEmbedPermissionsPolicy()
@@ -27,7 +27,7 @@ function securityHeaders(mode: "default" | "webAppEmbed"): { key: string; value:
     { key: "Permissions-Policy", value: permissionsPolicy },
   ];
   if (process.env.NODE_ENV === "production") {
-    base.push({ key: "Content-Security-Policy", value: marketingContentSecurityPolicy() });
+    base.push({ key: "Content-Security-Policy", value: marketingContentSecurityPolicy(mode === "music") });
   }
   return base;
 }
@@ -108,6 +108,10 @@ const nextConfig: NextConfig = {
       {
         source: "/web-app",
         headers: securityHeaders("webAppEmbed"),
+      },
+      {
+        source: "/music",
+        headers: securityHeaders("music"),
       },
     ];
   },

@@ -8,9 +8,11 @@ import { expoWebAppOrigin } from "./web-app-embed-policy";
  * (Sentry Security Policy Reporting, self-hosted endpoint, etc.). Omit in dev/local builds
  * if you do not want violation reports.
  */
-export function marketingContentSecurityPolicy(): string {
+export function marketingContentSecurityPolicy(music = false): string {
   const embedOrigin = expoWebAppOrigin();
-  const frameSrc = ["'self'", ...(embedOrigin ? [embedOrigin] : [])].join(" ");
+  const frameSrc = ["'self'", embedOrigin, music && "https://www.youtube-nocookie.com"]
+    .filter(Boolean)
+    .join(" ");
 
   const directives: string[] = [
     "default-src 'self'",
