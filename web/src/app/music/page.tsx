@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Fredoka } from "next/font/google";
 
+import { StudioFooter, StudioHeader } from "@/components/studio-shell.mjs";
+import "../../../public/studio.css";
+
 import { MusicChannel } from "./music-channel";
 import { recentUploads } from "./uploads";
 
@@ -9,7 +12,7 @@ const title = "PulseVerse Music | Children’s Music & Original Songs";
 const description = "Sing, dance and laugh along with PulseVerse Music. Watch children’s music videos and find original songs to download for family listening.";
 const image = "/music/songbirds.webp";
 
-export const viewport: Viewport = { themeColor: "#fffaf0" };
+export const viewport: Viewport = { themeColor: "#05071c" };
 
 export const metadata: Metadata = {
   title: { absolute: title },
@@ -23,5 +26,11 @@ export const metadata: Metadata = {
 };
 
 export default async function MusicPage() {
-  return <MusicChannel displayFont={display.variable} uploads={await recentUploads()} />;
+  return (
+    <>
+      <StudioHeader section="Music" />
+      <MusicChannel displayFont={display.variable} uploads={await recentUploads()} />
+      <StudioFooter />
+    </>
+  );
 }

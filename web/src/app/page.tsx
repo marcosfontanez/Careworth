@@ -1,7 +1,8 @@
 import Image from "next/image";
-import Link from "next/link";
+import { StudioHeader, StudioFooter } from "@/components/studio-shell.mjs";
+import "../../public/studio.css";
 import type { Metadata, Viewport } from "next";
-import { ArrowDown, ArrowRight, ArrowUpRight, AudioLines, Download, Mail, Music2, Star } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, AudioLines, Download, Music2, Star } from "lucide-react";
 
 import { releases, watchUrl } from "./music/catalog";
 import styles from "./home.module.css";
@@ -42,23 +43,7 @@ const games = [
 export default function HomePage() {
   return (
     <div className={styles.home}>
-      <header className={styles.header}>
-        <div className={styles.bar}>
-          <Link href="/" className={styles.brand}>
-            <Image src="/home/mark.webp" width={63} height={41} alt="" unoptimized />
-            PulseVerse
-          </Link>
-          <nav aria-label="Main">
-            <Link href="/" aria-current="page">Home</Link>
-            {destinations.map(({ name, href }) => <a key={href} href={href}>{name}</a>)}
-            <a href="/music#downloads">Downloads</a>
-            <a href="#studio">About</a>
-          </nav>
-          <a className={styles.contact} href="mailto:support@pulseverse.app" aria-label="Contact PulseVerse">
-            <Mail size={17} aria-hidden="true" /><span>Contact us</span>
-          </a>
-        </div>
-      </header>
+      <StudioHeader section="Home" />
       <main id="main-content" tabIndex={-1} className={styles.main}>
         <div className={styles.intro}>
           <Image className={styles.hero} src="/home/studio.webp" alt="" width={2022} height={778} preload unoptimized />
@@ -85,7 +70,10 @@ export default function HomePage() {
           ))}
         </div>
         <section className={styles.spotlight} aria-labelledby="featured-title">
-          <h2 id="featured-title"><Star aria-hidden="true" /> Featured games</h2>
+          <div className={styles.sectionHeader}>
+            <h2 id="featured-title"><Star aria-hidden="true" /> Featured games</h2>
+            <a href="/games">All games <ArrowRight size={18} aria-hidden="true" /></a>
+          </div>
           <div className={styles.collection}>
             {games.map(({ title, kind, slug, cover }) => (
               <a key={slug} href={`/games/${slug}`}>
@@ -104,7 +92,10 @@ export default function HomePage() {
         <section className={styles.spotlight} aria-labelledby="music-title">
           <div className={styles.sectionHeader}>
             <h2 id="music-title"><Music2 className={styles.note} aria-hidden="true" /> Featured music</h2>
-            <a href="/music#downloads"><Download size={17} aria-hidden="true" /> Music downloads</a>
+            <div className={styles.musicLinks}>
+              <a href="/music#downloads"><Download size={17} aria-hidden="true" /> Music downloads</a>
+              <a href="/music">All videos <ArrowRight size={18} aria-hidden="true" /></a>
+            </div>
           </div>
           <div className={styles.collection}>
             {releases.slice(0, 3).map((video) => (
@@ -132,11 +123,9 @@ export default function HomePage() {
             <a href="mailto:support@pulseverse.app">support@pulseverse.app <ArrowUpRight size={18} aria-hidden="true" /></a>
           </div>
         </section>
+        <p className={styles.copyright}>© {new Date().getFullYear()} PulseVerse</p>
       </main>
-      <footer className={styles.footer}>
-        <span>© {new Date().getFullYear()} PulseVerse</span>
-        <a href="#main-content">Back to top ↑</a>
-      </footer>
+      <StudioFooter />
     </div>
   );
 }

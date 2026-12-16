@@ -47,28 +47,32 @@
     }
   }
   </script>
-  <meta name="theme-color" content="#0a1a20">
+  <meta name="theme-color" content="#05071c">
   <link rel="stylesheet" href="/games/showcase.css">
+  <link rel="stylesheet" href="/studio.css">
 </head>
-<body>
-  <a class="skip" href="#main">Skip to content</a>
-  <header class="mast"><div class="shell mast-inner">
-    <a class="brand" href="/games"><i aria-hidden="true"></i>Pulse Verse <b>Games</b></a>
-    <nav aria-label="Main"><a href="/games/kid-niki#clips">Mobile</a><a href="/games/kid-niki#steam">Steam</a><a href="/games/kid-niki/support">Support</a></nav>
-  </div></header>
-  <main id="main">
+<body class="game-detail">
+  <a class="skip" href="#main-content">Skip to content</a>
+  <header class="pv-header"><div class="pv-bar"><a class="pv-wordmark" href="/" aria-label="PulseVerse home">PulseVerse</a><nav aria-label="Main"><a href="/">Home</a><a href="/games" aria-current="page">Games</a><a href="/music">Music</a><a href="/music#downloads">Downloads</a><a href="/#studio">About</a></nav><a class="pv-contact" href="mailto:support@pulseverse.app">Contact us</a></div></header>
+  <main id="main-content" tabindex="-1">
+  <nav aria-label="Game navigation" class="shell breadcrumbs">
+    <a class="return" href="/games"><span aria-hidden="true">←</span> All games</a>
+    <a href="#clips">Gameplay</a><a href="#screenshots">Gallery</a><a href="#steam">Steam</a>
+    <a href="/games/kid-niki/support">Support</a>
+  </nav>
+
   <section class="hero" aria-labelledby="game-title">
     <div class="shell hero-inner"><div class="hero-copy">
       <p class="kicker"><span></span> Retro arcade · NES-style action</p>
       <h1 id="game-title">Kid Niki <span>Radical Journey</span></h1>
       <p class="pitch">Old-school ninja action. A new journey. Jump, slash and discover hidden secrets across eight worlds in this retro arcade platformer for Android.</p>
-      <div class="actions"><a class="button primary" href="https://play.google.com/store/apps/details?id=com.marco.kidnikimobile">Get it on Google Play</a><a class="button secondary" href="#clips"><span class="play" aria-hidden="true"></span> Watch gameplay</a></div>
+      <div class="actions"><a class="button primary" href="https://play.google.com/store/apps/details?id=com.marco.kidnikimobile" target="_blank" rel="noopener noreferrer">Get it on Google Play</a><a class="button secondary" href="#clips"><span class="play" aria-hidden="true"></span> Watch gameplay</a></div>
     </div></div>
   </section>
   <section class="platforms" id="platforms" aria-labelledby="platforms-title"><div class="shell platform-inner">
     <h2 id="platforms-title">Where to play</h2>
     <dl class="platform-list">
-      <div><dt>Android</dt><dd><a href="https://play.google.com/store/apps/details?id=com.marco.kidnikimobile">Get it on Google Play</a> · $2.99 in the U.S.</dd></div>
+      <div><dt>Android</dt><dd><a href="https://play.google.com/store/apps/details?id=com.marco.kidnikimobile" target="_blank" rel="noopener noreferrer">Get it on Google Play</a> · $2.99 in the U.S.</dd></div>
       <div><dt>iOS</dt><dd>App Store release planned</dd></div>
       <div><dt>Windows PC</dt><dd><a href="#steam">Steam edition preview</a></dd></div>
     </dl>
@@ -216,7 +220,7 @@
       </figure>
     </div>
   </div></section>
-  <section class="shell afterword"><div><h2>Beyond the final round</h2><p>Finish the campaign to unlock Score Attack, Time Attack and the Hidden Shrine’s seven-boss arena.</p></div><a class="button secondary" href="https://play.google.com/store/apps/details?id=com.marco.kidnikimobile">View on Google Play <span aria-hidden="true">↗</span></a></section>
+  <section class="shell afterword"><div><h2>Beyond the final round</h2><p>Finish the campaign to unlock Score Attack, Time Attack and the Hidden Shrine’s seven-boss arena.</p></div><a class="button secondary" href="https://play.google.com/store/apps/details?id=com.marco.kidnikimobile" target="_blank" rel="noopener noreferrer">View on Google Play <span aria-hidden="true">↗</span></a></section>
   <section class="pc-showcase" id="steam" aria-labelledby="steam-title"><div class="shell section">
     <div class="section-head"><div><p class="kicker"><span></span> Windows PC · Planned release</p><h2 id="steam-title">Steam edition</h2></div></div>
     <div class="pc-film">
@@ -275,8 +279,17 @@
     </div>
   </div></section>
   </main>
-  <footer><div class="shell mast-inner"><a class="brand" href="/games"><i aria-hidden="true"></i>Pulse Verse <b>Games</b></a>
-  <nav aria-label="Footer"><a href="/games/kid-niki/privacy">Game privacy policy</a><a href="/games/kid-niki/support">Player support</a></nav></div></footer>
+  <nav class="game-resources" aria-label="Kid Niki resources">
+    <div class="shell">
+      <a href="/games/kid-niki">Kid Niki: Radical Journey</a>
+      <a href="/games/kid-niki#clips">Mobile gameplay</a>
+      <a href="/games/kid-niki#steam">Steam preview</a>
+      <a href="/games/kid-niki/support">Player support</a>
+      <a href="/games/kid-niki/privacy">Game privacy policy</a>
+    </div>
+  </nav>
+  <footer class="pv-footer"><div class="pv-bar"><a class="pv-wordmark" href="/" aria-label="PulseVerse home">PulseVerse</a><nav aria-label="Footer"><a href="/">Home</a><a href="/games">Games</a><a href="/music">Music</a><a href="/music#downloads">Downloads</a><a href="/#studio">About</a></nav><a class="pv-top" href="#main-content">Back to top ↑</a></div></footer>
+
   <dialog id="viewer" aria-labelledby="viewer-title">
     <div class="viewer-head"><strong id="viewer-title"></strong><button type="button" class="close" aria-label="Close screenshot">Close <span aria-hidden="true">×</span></button></div>
     <img id="full-image" alt="">

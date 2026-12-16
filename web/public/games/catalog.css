@@ -1,18 +1,65 @@
-.game-library { padding-block: clamp(2.5rem,5vw,5rem); }
-.game-library h2 { margin-bottom: 1.5rem; }
-.game-tiles { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: clamp(1.25rem,3vw,2.5rem); }
-.game-tile { background: var(--panel); border: 1px solid var(--line); border-radius: .6rem; overflow: hidden; }
-.tile-art { display:block; }
-.tile-art img,.title-page img { display:block; width:100%; height:auto; }
-.tile-art img { aspect-ratio: 1.9; object-fit:cover; }
-.tile-copy { padding:clamp(1.25rem,3vw,2rem); }
-.tile-copy h3 { font-family:var(--display);font-size:clamp(1.8rem,3.7vw,3rem);margin:0; }
-.tile-copy .kicker { margin-bottom:.35rem; }
-.tile-copy h3 a { text-decoration:none; }
-.tile-copy p:not(.kicker),.title-page .story { color:var(--muted);line-height:1.6;max-width:54ch; }
-.title-page { display:grid;grid-template-columns: .9fr 1.1fr;gap:clamp(2rem,5vw,5rem);align-items:center;padding-block:clamp(3rem,10vw,9rem); }
-.title-page h1 { font-size:clamp(2.8rem,6vw,6rem); }
-.title-page .story {margin-bottom:2rem;}
-.title-page img{border-radius:.6rem;}
-@media(max-width:740px){.game-tiles,.title-page{grid-template-columns:1fr}.title-page{padding-block:2.5rem}.mast nav{flex-wrap:wrap}}
+.game-library { padding-block: clamp(32px, 3.75vw, 60px) clamp(46px, 5vw, 80px); }
+.game-library h2 { margin-bottom: 24px; }
+.game-tiles { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(16px,2vw,26px); }
+.game-tile {
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(160deg, #131e46, #0a112b);
+  border: 1px solid #364773;
+  border-radius: 20px;
+  overflow: hidden;
+}
+.tile-art { display: block; overflow: hidden; aspect-ratio: 16/9; }
+.tile-art:focus-visible { outline-offset: -4px; }
+.tile-art img, .title-page img { display: block; width: 100%; height: auto; }
+.tile-art img { height: 100%; object-fit: cover; }
+.tile-art.lexisphere img { width: 200%; max-width: none; height: 188%; margin: -24.75% 0 0 -100%; }
+.tile-copy { padding: clamp(18px,1.75vw,26px); flex: 1; display: flex; flex-direction: column; }
+.tile-copy h3 { font-size: clamp(1.55rem,2.25vw,2.2rem); margin: 0; line-height: 1.2; letter-spacing: -.04em; }
+.tile-copy .kicker { margin-bottom: 8px; font-size: .68rem; color: var(--aqua); }
+.tile-copy h3 a { text-decoration: none; }
+.tile-copy p:not(.kicker), .title-page .story { color: var(--muted); line-height: 1.6; max-width: 54ch; text-wrap: pretty; }
+.tile-copy p:not(.kicker) { margin: 12px 0 22px; }
+.tile-copy .actions { margin-top: auto; gap: 12px 16px; }
+.tile-copy .button { color: var(--night); background: var(--aqua); border-color: transparent; padding: .6rem 1rem; font-size: .89rem; }
+.tile-copy .button:hover { background: #c6f8ff; }
+.tile-copy .text-link { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; color: #eef2ff; font-size: .88rem; }
+.tile-copy .text-link span { color: var(--aqua); margin: 0; }
+.title-page {
+  display: grid;
+  grid-template-columns: .92fr 1.08fr;
+  gap: clamp(28px, 4.5vw, 78px);
+  align-items: center;
+  padding-block: clamp(54px,8.5vw,138px);
+}
+main:has(.title-page) { background: radial-gradient(ellipse at 78% 45%, #162a684f, transparent 67%); }
+.title-page h1 { font-size: clamp(2.5rem,5.45vw,5rem); }
+.title-page .kicker { color: var(--aqua); }
+.title-page .pitch { font-size: clamp(1.12rem,1.55vw,1.4rem); color: #e9efff; }
+.title-page .story { margin-bottom: 28px; }
+.title-page img { border: 1px solid #4a567b; border-radius: 20px; box-shadow: 0 25px 70px #000628; }
+.title-page .primary { background: var(--aqua); border-color: transparent; }
+.title-page .primary:hover { background: white; }
+@media (min-width: 761px) and (max-width: 1149px) {
+  .tile-copy .actions { flex-direction: column; align-items: start; gap: 4px; }
+  .tile-copy .button { width: 100%; }
+  .tile-copy .text-link { align-self: center; }
+  .tile-copy .kicker { min-height: 2.1rem; }
+}
+@media (max-width: 760px) {
+  .game-tiles, .title-page { grid-template-columns: minmax(0,1fr); }
+  .title-page { padding-block: 18px 46px; max-width: 540px; }
+  .title-page > a { grid-row: 1; }
+  .title-page img { border-radius: 14px; }
+  .title-page .kicker { margin-bottom: 12px; font-size: .66rem; }
+  .title-page .pitch { margin-block: 14px; }
+  .title-page .story { margin: 0 0 22px; }
+  .game-tiles { gap: 24px; }
+}
+@media (max-width: 380px) {
+  .tile-copy .actions { gap: 5px; }
+  .tile-copy .button, .tile-copy .text-link { font-size: .81rem; }
+  .tile-copy .button { padding-inline: 12px; }
+  .title-page .button { font-size: .8rem; }
+}
 

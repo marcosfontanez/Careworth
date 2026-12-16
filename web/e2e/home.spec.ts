@@ -24,7 +24,7 @@ test("the root is the PulseVerse homepage and both sections link back", async ({
   }
   await main.getByRole("link", { name: /PulseVerse Games/i }).click();
   await expect(page).toHaveURL(/\/games$/);
-  await expect(page).toHaveTitle(/\bPulse Verse Games\b/);
+  await expect(page).toHaveTitle(/\bPulseVerse Games\b/);
   await nav.getByRole("link", { name: "Home" }).click();
   await expect(page).toHaveURL("/");
   await main.getByRole("link", { name: /PulseVerse Music/i }).click();
@@ -44,7 +44,6 @@ test("narrow screens keep both destinations available with no sideways scrolling
   }
   await nav.getByRole("link", { name: "Music" }).click();
   await page.waitForURL("/music", { waitUntil: "load" });
-  await page.getByRole("button", { name: "Menu" }).click();
   await nav.getByRole("link", { name: "Home" }).click();
   await expect(page).toHaveURL("/");
   for (const route of ["/", "/games", "/music"]) {

@@ -2,38 +2,22 @@
   --ink: #063e40;
   --paper: #fffbef;
   --red: #cf341f;
-  --bar: 76px;
   --display: var(--music-display), "Trebuchet MS", sans-serif;
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-sans), sans-serif;
   color-scheme: light;
-  min-height: 100dvh;
+  flex: 1;
 }
 .channel :is(button, a) { cursor: pointer; transition: color .18s, background-color .18s, transform .18s; }
 .channel :focus-visible { outline: 3px solid #046d86; outline-offset: 5px; }
-.channel :is(section, main), .wrap { scroll-margin-top: var(--bar); }
-.wrap { width: min(88%, 1340px); margin: auto; }
-.bar, .brand, .bar nav, .bar nav a, .subscribe, .head, .head a, .channel h2, .offer, .buy,
-.dialogBar, .dialogBar a, .channel footer, .channel footer a { display: flex; align-items: center; }
-.bar, .head, .offer, .dialogBar, .channel footer { justify-content: space-between; gap: 16px; }
-.header {
-  position: sticky;
-  z-index: 5;
-  top: 0;
-  background: var(--paper);
-  box-shadow: 0 2px 8px #2c341a14;
-}
-.bar { height: var(--bar); }
-.brand { gap: 9px; }
-.brand span { white-space: nowrap; font: 700 1.65rem/1 var(--display); letter-spacing: -.04em; }
-.brand b { color: var(--red); font-weight: inherit; }
-.bar nav { gap: clamp(24px, 3vw, 54px); }
-.bar nav a, .head a, .channel footer a:not(.brand), .dialogBar a {
-  gap: 5px;
-  font: 600 1.125rem/1.3 var(--display);
-}
-.bar nav a:hover, .head a:hover, .channel footer a:not(.brand):hover, .dialogBar a:not(.buy):hover { color: var(--red); }
+.wrap { width: var(--pv-width); margin: auto; }
+.subscribe, .buy, .head, .head a, .channel h2, .channelLinks,
+.dialogBar, .dialogBar a { display: flex; align-items: center; }
+.head, .dialogBar { justify-content: space-between; gap: 16px; }
+.channelLinks { gap: 24px; }
+.head a, .dialogBar a { gap: 5px; font: 600 1.1rem/1.3 var(--display); }
+.head a:not(.subscribe):hover, .dialogBar a:not(.buy):hover { color: var(--red); }
 .subscribe, .buy {
   justify-content: center;
   gap: 10px;
@@ -46,7 +30,6 @@
   box-shadow: 0 3px 0 #971f12;
 }
 .subscribe:hover, .buy:hover { transform: translateY(-2px); background: #b02619; }
-.menu { display: none; }
 
 .banner { position: relative; background: #fceabc; }
 .banner img { width: 100%; height: clamp(280px, 30.5vw, 640px); object-fit: cover; object-position: 50% 53%; }
@@ -73,13 +56,19 @@
 .play { left: 50%; bottom: 50%; transform: translate(-50%,50%); display: grid; place-content: center; background: var(--red); border: 3px solid white; width: 56px; height: 56px; border-radius: 50%; box-shadow: 0 3px 12px #361b155c; }
 .channel h3 { font: 600 clamp(1.4rem, 1.9vw, 1.8rem)/1.2 var(--display); letter-spacing: -.02em; overflow-wrap: anywhere; }
 .card h3 { margin-top: 18px; }
-.card p { min-height: 2em; }
+
 .card p, .downloads p { margin-top: 7px; color: #355759; font-weight: 500; font-size: 1rem; line-height: 1.55; text-wrap: pretty; }
-.downloads { background: #ddf4e8; padding-block: clamp(36px, 4vw, 60px); }
-.downloads p { max-width: 62ch; margin-top: 14px; }
-.offer { border-top: 1px solid #0b45432e; margin-top: 28px; padding-top: 24px; }
+.downloads {
+  background: radial-gradient(ellipse at 12% 0%, #f4fff0, transparent 70%), #dbf4ea;
+  border-top: 1px solid #063e4017;
+  padding-block: clamp(36px, 4vw, 60px);
+}
+.downloads p { max-width: 74ch; margin-top: 14px; }
+.offers { margin-top: 28px; background: #ffffffc9; box-shadow: 0 12px 38px #1556550d; border: 1px solid #085c511a; border-radius: 22px; padding-inline: clamp(14px, 2.2vw, 32px); }
+.offer { display: grid; grid-template-columns: clamp(112px, 10vw, 148px) 1fr auto; gap: 24px; align-items: center; padding-block: 20px; }
+.offer + .offer { border-top: 1px solid #0b454325; }
+.offer img { width: 100%; height: auto; aspect-ratio: 16/9; object-fit: cover; border-radius: 10px; }
 .buy { white-space: nowrap; }
-.channel footer { padding: 36px 0; flex-wrap: wrap; }
 :global(body):has(.dialog[open]) { overflow: hidden; }
 .dialog {
   background: var(--paper);
@@ -97,63 +86,53 @@
 .dialog iframe { aspect-ratio: 16/9; width: 100%; border: 0; background: black; }
 
 @media (max-width: 960px) {
-  .wrap { width: 91%; }
-  .bar nav { gap: 18px; }
-  .bar nav a { font-size: 1rem; }
-  .brand span { font-size: 1.4rem; }
-  .brand img { width: 36px; }
   .subscribe, .buy { font-size: 1rem; padding-inline: 16px; }
   .card p { font-size: .94rem; }
+  .offer { gap: 14px; }
 }
 @media (max-width: 880px) {
-  .channel { --bar: 66px; }
-  .bar { gap: 12px; }
-  .menu { display: grid; place-content: center; order: 3; width: 40px; height: 44px; margin-right: -8px; }
-  .subscribe { margin-left: auto; }
-  .bar nav { display: none; }
-  .bar nav[data-open="true"] {
-    display: grid;
-    position: absolute;
-    top: 100%;
-    inset-inline: 0;
-    padding: 10px 5% 20px;
-    gap: 0;
-    background: var(--paper);
-    box-shadow: 0 12px 20px #08252129;
-  }
-  .bar nav a { min-height: 48px; font-size: 1.12rem; }
   .grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
-  .offer { flex-wrap: wrap; }
   .banner img { height: 39vw; }
 }
-@media (max-width: 600px) {
-  .channel { --bar: 64px; }
-  .brand { gap: 6px; }
-  .brand img { width: 31px; }
-  .brand span { font-size: 1.2rem; }
-  .subscribe { min-height: 34px; padding-inline: 12px; font-size: .9rem; gap: 6px; }
-  .subscribe svg { width: 17px; }
-  .bar { gap: 5px; }
-  .banner img { height: 62vw; object-position: 50% 50%; }
+@media (max-width: 680px) {
+  .banner img { height: 56.25vw; object-position: 50% 50%; }
   .banner svg { height: 3vw; }
-  .head { gap: 7px; margin-bottom: 19px; }
-  .channel h2 { font-size: clamp(1.38rem, 6.1vw, 1.85rem); gap: .19em; }
-  .head a { font-size: .94rem; }
+  .head { gap: 8px; margin-bottom: 19px; flex-wrap: wrap; }
+  .head h2 { font-size: clamp(1.42rem, 6vw, 1.9rem); gap: .19em; }
+  .head .subscribe { font-size: .94rem; min-height: 38px; padding-inline: 13px; gap: 7px; }
+  .subscribe svg { width: 18px; }
+  .channelLinks { gap: 16px; }
+  .channelLinks > a:first-child { font-size: .97rem; }
   .grid { grid-template-columns: minmax(0,1fr); gap: 26px; }
   .poster img { border-radius: 16px; }
   .card h3 { margin-top: 13px; font-size: 1.42rem; }
   .card p { margin-top: 4px; }
-  .channel footer { justify-content: center; padding-block: 28px; }
+  .downloads h2 { font-size: clamp(1.55rem, 6.5vw, 2rem); }
+  .downloads p { font-size: .95rem; }
+  .offer { grid-template-columns: 26% 1fr; gap: 12px; }
+  .offer h3 { font-size: 1.23rem; }
+  .offer img { aspect-ratio: 1; grid-row: span 2; }
+  .offer .buy { min-height: 39px; font-size: .94rem; padding-inline: 12px; justify-self: start; gap: 7px; }
   .dialogBar { padding: 12px; flex-wrap: wrap; gap: 10px; }
   .dialogBar h2 { flex: 1; font-size: 1.05rem; }
   .dialogBar a { font-size: .89rem; }
   .dialogBar .buy { padding-inline: 12px; font-size: .86rem; }
 }
+@media (max-width: 490px) {
+  .head { display: grid; grid-template-columns: 1fr auto; }
+  .channelLinks { display: contents; }
+  .head .subscribe { grid-column: 2; grid-row: 1; }
+  .channelLinks > a:first-child { justify-self: start; grid-column: 1/-1; min-height: 30px; }
+}
 @media (max-width: 370px) {
-  .brand span { font-size: 1rem; }
-  .brand img { width: 25px; }
-  .bar { gap: 2px; }
-  .subscribe { padding-inline: 8px; font-size: .82rem; }
+  .offer img { aspect-ratio: 16/10; grid-row: 1; }
+  .offer .buy { grid-column: 1/-1; justify-self: stretch; }
+  .head h2 { font-size: 1.26rem; }
+  .head .subscribe { font-size: .87rem; padding-inline: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .channel :is(button, a) { transition: none; }
+  .card a:hover, .subscribe:hover, .buy:hover { transform: none; }
 }
 @media (max-height: 480px) and (orientation: landscape) {
   .dialog { width: min(94vw, 640px); }

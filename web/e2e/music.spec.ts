@@ -7,7 +7,7 @@ test("the games page links to the family channel and isolates YouTube playback",
   const policy = home?.headers()["content-security-policy"];
   if (!process.env.PLAYWRIGHT_SKIP_WEBSERVER) expect(policy).toBeTruthy();
   expect(policy ?? "").not.toContain("youtube-nocookie.com");
-  const link = page.getByRole("link", { name: "Music", exact: true });
+  const link = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Music", exact: true });
   const [response] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith("/music") && r.request().isNavigationRequest()),
     link.click(),
@@ -51,18 +51,18 @@ test("playing a public song requests only its video and closing restores focus",
   await expect(song).toBeFocused();
 });
 
-test("the mobile menu works by keyboard and stays within the phone width", async ({ page }) => {
+test("mobile navigation reaches downloads and returns to the channel by keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 680 });
   await page.goto("/music");
-  const menu = page.getByRole("button", { name: "Menu" });
-  await menu.focus();
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(menu).toBeFocused();
-  await menu.click();
-  await page.getByRole("link", { name: "Downloads", exact: true }).click();
+  const nav = page.getByRole("navigation", { name: "Main" });
+  const downloads = nav.getByRole("link", { name: "Downloads" });
+  await expect(downloads).toBeInViewport();
+  await downloads.press("Enter");
+  await expect(page).toHaveURL("/music#downloads");
   await expect(page.getByRole("heading", { name: "Music downloads" })).toBeInViewport();
-  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(nav).toBeInViewport();
+  await nav.getByRole("link", { name: "Music", exact: true }).press("Enter");
+  await expect(page).toHaveURL("/music");
+  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

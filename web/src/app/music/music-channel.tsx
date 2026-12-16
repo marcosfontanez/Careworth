@@ -1,53 +1,21 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useRef, useState, type MouseEvent } from "react";
-import { ArrowUpRight, Download, Menu, Music2, Play, X } from "lucide-react";
+import { ArrowUpRight, Download, Music2, Play, X } from "lucide-react";
 import { channel, watchUrl, type Video } from "./catalog";
 import styles from "./music.module.css";
 
-function Brand() {
+function Subscribe() {
   return (
-    <a className={styles.brand} href="/music">
-      <Image src="/music/record.webp" alt="" unoptimized width={43} height={43} />
-      <span>PulseVerse <b>Music</b></span>
+    <a href={`${channel}?sub_confirmation=1`} target="_blank" rel="noopener noreferrer"
+      className={styles.subscribe} aria-label="Subscribe to PulseVerse Music on YouTube">
+      <svg viewBox="0 0 28 20" width="22" height="16" aria-hidden="true">
+        <rect x="0" y="1" width="28" height="18" rx="5" fill="white" />
+        <path fill="#c83120" d="M11 5.5v9l8-4.5Z" />
+      </svg>
+      Subscribe
     </a>
-  );
-}
-
-function Header() {
-  const [open, setOpen] = useState(false);
-  const toggle = useRef<HTMLButtonElement>(null);
-  return (
-    <header className={styles.header} onKeyDown={(event) => {
-      if (open && event.key === "Escape") {
-        setOpen(false);
-        toggle.current?.focus();
-      }
-    }} onBlur={(event) => {
-      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
-    }}>
-      <div className={`${styles.wrap} ${styles.bar}`}>
-        <Brand />
-        <button className={styles.menu} aria-label="Menu" aria-controls="channel-nav" aria-expanded={open}
-          ref={toggle} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
-        <nav id="channel-nav" data-open={open} aria-label="Main" onClick={() => setOpen(false)}>
-          <Link href="/">Home</Link>
-          <a href="#videos">Music videos</a>
-          <a href="#downloads">Downloads</a>
-          <a href="/games">Games <ArrowUpRight size={16} /></a>
-        </nav>
-        <a href={`${channel}?sub_confirmation=1`} target="_blank" rel="noopener noreferrer"
-          className={styles.subscribe} aria-label="Subscribe to PulseVerse Music on YouTube">
-          <svg viewBox="0 0 28 20" width="22" height="16" aria-hidden="true">
-            <rect x="0" y="1" width="28" height="18" rx="5" fill="white" />
-            <path fill="#d33722" d="M11 5.5v9l8-4.5Z" />
-          </svg>
-          Subscribe
-        </a>
-      </div>
-    </header>
   );
 }
 
@@ -67,10 +35,16 @@ function Downloads({ videos }: { videos: Video[] }) {
         <h2 id="downloads-title"><Download aria-hidden="true" /> Music downloads</h2>
         {available.length > 0 ? (
           <>
-            <p>For parents and caregivers. Each Christmas bundle includes the music video (MP4) and the song in MP3 and WAV formats. Buy and download on Payhip.</p>
-            {available.map(({ id, title, product }) => product && (
-              <div className={styles.offer} key={id}><h3>{title}</h3><Buy product={product} /></div>
-            ))}
+            <p>For parents and caregivers. Each Christmas bundle includes the video (MP4) and the song (MP3 and WAV). Purchases and downloads are handled by Payhip.</p>
+            <div className={styles.offers}>
+              {available.map(({ id, title, image, product }) => product && (
+                <div className={styles.offer} key={id} role="group" aria-labelledby={`product-${id}`}>
+                  <Image src={image} alt="" width={160} height={90} unoptimized />
+                  <h3 id={`product-${id}`}>{title}</h3>
+                  <Buy product={product} />
+                </div>
+              ))}
+            </div>
           </>
         ) : (
           <p>Want to take the songs on a road trip? Download links for grown-ups will appear here as singles go on sale.</p>
@@ -111,8 +85,7 @@ export function MusicChannel({ displayFont, uploads }: { displayFont: string; up
   }
   return (
     <div className={`${styles.channel} ${displayFont}`}>
-      <Header />
-      <main id="main-content">
+      <main id="main-content" tabIndex={-1}>
         <h1 className={styles.banner}>
           <Image src="/music/songbirds.webp" alt="PulseVerse Music — Children’s Music & Original Songs"
             width={2280} height={1283} preload unoptimized />
@@ -124,7 +97,10 @@ export function MusicChannel({ displayFont, uploads }: { displayFont: string; up
           <section className={styles.library} aria-labelledby="videos-title">
             <div className={styles.head}>
               <h2 id="videos-title"><Music2 aria-hidden="true" /> Music videos</h2>
-              <a href={channel} target="_blank" rel="noopener noreferrer">View channel <ArrowUpRight size={18} /></a>
+              <div className={styles.channelLinks}>
+                <a href={channel} target="_blank" rel="noopener noreferrer">View channel <ArrowUpRight size={17} /></a>
+                <Subscribe />
+              </div>
             </div>
             <div className={styles.grid}>
               {uploads.map((video) => <SongCard key={video.id} video={video} play={play} />)}
@@ -133,10 +109,6 @@ export function MusicChannel({ displayFont, uploads }: { displayFont: string; up
         </div>
         <Downloads videos={uploads} />
       </main>
-      <footer className={styles.wrap}>
-        <Brand />
-        <a href={channel} target="_blank" rel="noopener noreferrer">Visit our YouTube channel <ArrowUpRight size={16} /></a>
-      </footer>
       <dialog className={styles.dialog} ref={dialog} aria-labelledby="panel-title"
         onClose={() => setCurrent(null)} onClick={(e) => { if (e.target === e.currentTarget) dialog.current?.close(); }}>
         <div className={styles.dialogBar}>
