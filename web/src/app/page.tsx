@@ -35,9 +35,9 @@ const destinations = [
 ];
 
 const games = [
-  { title: "Kid Niki: Radical Journey", kind: "Retro arcade", slug: "kid-niki", cover: "sanctuary" },
-  { title: "LexiSphere", kind: "3D word search", slug: "lexisphere", cover: "lexisphere" },
-  { title: "Magnetlings", kind: "Puzzle adventure", slug: "magnetlings", cover: "magnetlings" },
+  { title: "Kid Niki: Radical Journey", kind: "Retro arcade · iOS & Android", slug: "kid-niki", cover: "sanctuary" },
+  { title: "LexiSphere", kind: "3D word search · Android", slug: "lexisphere", cover: "lexisphere" },
+  { title: "Magnetlings", kind: "Puzzle adventure · iOS & Android", slug: "magnetlings", cover: "magnetlings" },
 ];
 
 export default function HomePage() {

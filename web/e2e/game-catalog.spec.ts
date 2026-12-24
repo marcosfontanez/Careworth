@@ -20,3 +20,30 @@ for (const game of games) {
   });
 }
 
+
+const stores = {
+  "kid-niki": ["https://apps.apple.com/app/id6840541291", "https://play.google.com/store/apps/details?id=com.marco.kidnikimobile"],
+  magnetlings: ["https://apps.apple.com/app/id6846640097", "https://play.google.com/store/apps/details?id=com.magnetlings.tinkerworksdemo"],
+  lexisphere: ["https://play.google.com/store/apps/details?id=com.pulseverse.lexisphere"],
+};
+
+test("catalog and game pages offer the same live mobile downloads", async ({ page }) => {
+  await page.goto("/games");
+  await expect(page.getByText("App Store release planned")).toHaveCount(0);
+  for (const [slug, links] of Object.entries(stores)) {
+    const card = page.locator("article").filter({ has: page.locator(`a[href="/games/${slug}"]`) });
+    await expect(card).toHaveCount(1);
+    for (const link of links) {
+      await expect(card.locator(`a[href="${link}"]`)).toBeVisible();
+    }
+  }
+  for (const [slug, links] of Object.entries(stores)) {
+    await page.goto(`/games/${slug}`);
+    const targets = await page.locator("main a").evaluateAll((nodes) =>
+      nodes.map(a => a.getAttribute("href")).filter(link => /^https:\/\/(apps\.apple|play\.google)\.com/.test(link ?? "")));
+    expect([...new Set(targets)].sort()).toEqual([...links].sort());
+    for (const link of links) {
+      await expect(page.locator(`main .actions a[href="${link}"]`).first()).toBeInViewport();
+    }
+  }
+});

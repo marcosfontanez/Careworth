@@ -46,12 +46,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: `${base}/`, images: [`${base}/home/pulseverse.jpg`] },
     { url: `${base}/music`, images: [`${base}/music/songbirds.webp`] },
-    { url: `${base}/games`, lastModified: "2026-12-06", images: [`${media}/sanctuary.webp`] },
-    { url: `${base}/games/lexisphere`, images: [`${media}/lexisphere.webp`] },
-    { url: `${base}/games/magnetlings`, images: [`${media}/magnetlings.webp`] },
+    { url: `${base}/games`, lastModified: "2026-12-24", images: [`${media}/sanctuary.webp`] },
+    { url: `${base}/games/lexisphere`, lastModified: "2026-12-24", images: [`${media}/lexisphere.webp`] },
+    { url: `${base}/games/magnetlings`, lastModified: "2026-12-24", images: [`${media}/magnetlings.webp`] },
     {
       url: gamePage,
-      lastModified: "2026-12-06",
+      lastModified: "2026-12-24",
       images: [
         `${media}/journey/guard.webp`,
         `${media}/journey/death-breath.webp`,
@@ -63,12 +63,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     {
       url: `${gamePage}/arcade-nes-guide`,
-      lastModified: "2026-12-06",
+      lastModified: "2026-12-24",
       images: [`${media}/journey/death-breath.webp`],
     },
     {
       url: `${gamePage}/trailer`,
-      lastModified: "2026-12-06",
+      lastModified: "2026-12-24",
       images: [`${media}/journey/guard.webp`],
       videos: [{
         title: "Kid Niki: Radical Journey – Android Gameplay Trailer",
@@ -80,7 +80,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       }],
     },
     { url: `${gamePage}/privacy` },
-    { url: `${gamePage}/support` },
+    { url: `${gamePage}/support`, lastModified: "2026-12-24" },
     ...paths.map((path) => ({
       url: `${base}${path}`,
       changeFrequency: "weekly" as const,
