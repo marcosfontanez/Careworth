@@ -120,7 +120,6 @@
 .collection a { border-radius: 17px; }
 .cover { overflow: hidden; aspect-ratio: 16/9; border-radius: 17px; border: 1px solid #ffffff2e; }
 .cover img { width: 100%; height: 100%; object-fit: cover; }
-.cover img.globe { width: 200%; max-width: none; height: 188%; margin: -24.75% 0 0 -100%; }
 .info { justify-content: space-between; gap: 8px; margin-top: 15px; }
 .info h3 { font: 700 clamp(1.125rem, 1.5vw, 1.45rem)/1.25 var(--display); letter-spacing: -.035em; }
 .info p { color: #b5bcdc; font-size: .95rem; margin-top: 5px; }

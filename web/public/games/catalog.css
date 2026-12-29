@@ -13,7 +13,6 @@
 .tile-art:focus-visible { outline-offset: -4px; }
 .tile-art img, .title-page img { display: block; width: 100%; height: auto; }
 .tile-art img { height: 100%; object-fit: cover; }
-.tile-art.lexisphere img { width: 200%; max-width: none; height: 188%; margin: -24.75% 0 0 -100%; }
 .tile-copy { padding: clamp(18px,1.75vw,26px); flex: 1; display: flex; flex-direction: column; }
 .tile-copy h3 { font-size: clamp(1.55rem,2.25vw,2.2rem); margin: 0; line-height: 1.2; letter-spacing: -.04em; }
 .tile-copy .kicker { margin-bottom: 8px; font-size: .68rem; color: var(--aqua); }
@@ -65,5 +64,9 @@ main:has(.title-page) { background: radial-gradient(ellipse at 78% 45%, #162a684
 
 .tile-copy .store-links { display:flex; flex-wrap:wrap; gap:4px 20px; margin-top:12px; padding-top:6px; border-top:1px solid var(--line); }
 .tile-copy .store-links .text-link { color:var(--aqua); min-height:44px; }
+@media (min-width: 761px) and (max-width: 1149px) {
+  .tile-copy .lexi-stores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tile-copy .lexi-stores .text-link { justify-content: center; text-align: center; line-height: 1.3; }
+}
 .title-page .actions { margin-bottom:10px; }
 .title-page .official { display:inline-flex; gap:.45em; align-items:center; min-height:44px; color:var(--aqua); font-size:.9rem; }

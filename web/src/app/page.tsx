@@ -36,7 +36,7 @@ const destinations = [
 
 const games = [
   { title: "Kid Niki: Radical Journey", kind: "Retro arcade · iOS & Android", slug: "kid-niki", cover: "sanctuary" },
-  { title: "LexiSphere", kind: "3D word search · Android", slug: "lexisphere", cover: "lexisphere" },
+  { title: "LexiSphere", kind: "3D word search · iOS, Android & Steam preview", slug: "lexisphere", cover: "lexisphere-vines" },
   { title: "Magnetlings", kind: "Puzzle adventure · iOS & Android", slug: "magnetlings", cover: "magnetlings" },
 ];
 
@@ -78,8 +78,7 @@ export default function HomePage() {
             {games.map(({ title, kind, slug, cover }) => (
               <a key={slug} href={`/games/${slug}`}>
                 <div className={styles.cover}>
-                  <Image className={slug === "lexisphere" ? styles.globe : undefined}
-                    src={`/games/media/${cover}.webp`} alt="" width={600} height={338} unoptimized />
+                  <Image src={`/games/media/${cover}.webp`} alt="" width={600} height={338} unoptimized />
                 </div>
                 <div className={styles.info}>
                   <div><h3>{title}</h3><p>{kind}</p></div>

@@ -24,7 +24,10 @@ for (const game of games) {
 const stores = {
   "kid-niki": ["https://apps.apple.com/app/id6840541291", "https://play.google.com/store/apps/details?id=com.marco.kidnikimobile"],
   magnetlings: ["https://apps.apple.com/app/id6846640097", "https://play.google.com/store/apps/details?id=com.magnetlings.tinkerworksdemo"],
-  lexisphere: ["https://play.google.com/store/apps/details?id=com.pulseverse.lexisphere"],
+  lexisphere: [
+    "https://apps.apple.com/app/id6812798059",
+    "https://play.google.com/store/apps/details?id=com.pulseverse.lexisphere",
+  ],
 };
 
 test("catalog and game pages offer the same live mobile downloads", async ({ page }) => {
@@ -46,4 +49,46 @@ test("catalog and game pages offer the same live mobile downloads", async ({ pag
       await expect(page.locator(`main .actions a[href="${link}"]`).first()).toBeInViewport();
     }
   }
+});
+
+test("LexiSphere distinguishes the Windows preview from mobile downloads", async ({ page }) => {
+  const pcPreview = "https://lexisphere.app/word-search-pc";
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  const feature = page.getByRole("region", { name: "Featured games" }).locator('a[href="/games/lexisphere"]');
+  await expect(feature).toContainText("iOS, Android & Steam preview");
+  await page.goto("/games");
+  const card = page.locator("article").filter({ hasText: "LexiSphere" });
+  await expect(card.getByRole("link", { name: "Steam preview" })).toHaveAttribute("href", pcPreview);
+  await card.getByRole("link", { name: "About LexiSphere" }).click();
+  const actions = page.getByRole("group", { name: "Where to play LexiSphere" });
+  const preview = actions.getByRole("link", { name: "Steam Windows preview" });
+  await expect(preview).toHaveAttribute("href", pcPreview);
+  for (const href of [...stores.lexisphere, pcPreview]) {
+    await expect(actions.locator(`a[href="${href}"]`)).toBeInViewport();
+  }
+  const json = await page.locator('script[type="application/ld+json"]').textContent();
+  expect(JSON.parse(json ?? "{}").installUrl).toEqual(stores.lexisphere);
+  await expect(page.getByRole("link", { name: "Play today’s puzzle" })).toHaveAttribute("href", "https://lexisphere.app/word-search");
+});
+
+test("LexiSphere loads gameplay on request and recovers after a failed request", async ({ page }) => {
+  const clipUrl = "**/games/media/lexisphere-vines.mp4";
+  await page.route(clipUrl, (route) => route.abort());
+  await page.goto("/games/lexisphere");
+  const clip = page.locator("video");
+  await expect(clip).toHaveAttribute("preload", "none");
+  await expect(clip).toHaveJSProperty("paused", true);
+  if (!await clip.evaluate((video: HTMLVideoElement) => video.canPlayType('video/mp4; codecs="avc1.64001f"'))) {
+    await expect(page.getByText("Gameplay still")).toBeVisible();
+    await expect(clip).toHaveAttribute("poster", "/games/media/lexisphere-vines.webp");
+    return;
+  }
+  await page.getByRole("button", { name: "Watch gameplay" }).click();
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect(retry).toBeVisible();
+  await page.unroute(clipUrl);
+  await retry.click();
+  await expect(retry).toBeHidden();
+  await expect(clip).toHaveJSProperty("paused", false);
 });

@@ -1,0 +1,85 @@
+.lexisphere .title-page {
+  grid-template-columns: minmax(0, 1fr) minmax(0, .87fr);
+  gap: clamp(24px, 6vw, 80px);
+  padding-block: clamp(16px, 3vw, 48px) clamp(40px, 5vw, 72px);
+}
+.lexisphere h1 { font-size: clamp(3rem, 6.3vw, 5.8rem); }
+.lexisphere em { color: var(--aqua); font-style: normal; }
+.lexisphere .pitch { max-width: 36ch; }
+.lexisphere .actions { gap: 8px; max-width: 31rem; }
+.lexisphere .actions .button {
+  flex: 1 0 auto;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px clamp(8px, 1.25vw, 20px);
+  border-radius: 14px;
+  line-height: 1.2;
+}
+.lexisphere .button small { font-weight: 500; font-size: .78rem; }
+.lexisphere figure { margin: 0; min-width: 0; }
+.lexisphere .title-page figure { width: min(100%, 464px); justify-self: center; }
+.lexisphere video, .lexisphere .layers img {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--panel);
+  border: 1px solid #4a567b;
+  border-radius: 20px;
+  box-shadow: 0 22px 66px #00072980;
+}
+.lexisphere video { aspect-ratio: 1; box-shadow: 0 0 86px #2173f82e; }
+.clip { position: relative; }
+.clip button:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  background: linear-gradient(transparent 65%, #05081b94);
+  border: 0;
+  border-radius: 20px;
+  padding: 7%;
+}
+.clip .button { background: #080e26f5; border-color: var(--aqua); }
+.clip button:is(:hover, :focus-visible) .button { color: var(--night); background: var(--aqua); }
+.clip .play { border-left-color: currentColor; }
+.lexisphere figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  padding-top: 12px;
+  color: var(--muted);
+  font-size: .9rem;
+}
+.lexisphere strong { color: var(--aqua); letter-spacing: .07em; }
+.lexisphere figcaption small { margin-left: auto; font-size: .82rem; }
+.clip-error { color: var(--gold); }
+.lexisphere .layers {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 74px);
+  padding-block: clamp(40px, 5vw, 72px);
+  border-top: 1px solid var(--line);
+}
+.layers figure { grid-area: 1/1; }
+.layers h2 { max-width: 17ch; text-wrap: balance; }
+.layers p:not(.kicker) { color: var(--muted); max-width: 45ch; line-height: 1.65; margin: 18px 0 24px; }
+@media (max-width: 960px) {
+  .lexisphere .actions .button { font-size: .85rem; padding-inline: 8px; }
+  .lexisphere .button small { font-size: .72rem; }
+}
+@media (max-width: 760px) {
+  .lexisphere .title-page, .lexisphere .layers { grid-template-columns: minmax(0, 1fr); max-width: 540px; }
+  .lexisphere .title-page figure { width: 100%; }
+  .lexisphere .layers figure { grid-area: auto; }
+  .lexisphere .actions { max-width: none; margin-bottom: 2px; }
+  .lexisphere .title-page .official { font-size: .84rem; }
+  .lexisphere h1 { font-size: clamp(2.75rem, 13.25vw, 4.75rem); }
+  .lexisphere video, .lexisphere .layers img, .clip button:not([hidden]) { border-radius: 14px; }
+}
+@media (max-width: 355px) {
+  .lexisphere .actions .secondary { flex-basis: 100%; flex-direction: row; gap: 8px; }
+  .lexisphere figcaption, .lexisphere figcaption small { font-size: .76rem; }
+}
