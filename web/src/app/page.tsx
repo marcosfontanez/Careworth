@@ -35,6 +35,7 @@ const destinations = [
 ];
 
 const games = [
+  { title: "OOPS! Lost and Found", kind: "Puzzle adventure · Private beta", slug: "oops-lost-and-found", cover: "oops/cover" },
   { title: "Kid Niki: Radical Journey", kind: "Retro arcade · iOS & Android", slug: "kid-niki", cover: "sanctuary" },
   { title: "LexiSphere", kind: "3D word search · iOS, Android & Steam preview", slug: "lexisphere", cover: "lexisphere-vines" },
   { title: "Magnetlings", kind: "Puzzle adventure · iOS & Android", slug: "magnetlings", cover: "magnetlings" },
@@ -74,7 +75,7 @@ export default function HomePage() {
             <h2 id="featured-title"><Star aria-hidden="true" /> Featured games</h2>
             <a href="/games">All games <ArrowRight size={18} aria-hidden="true" /></a>
           </div>
-          <div className={styles.collection}>
+          <div className={`${styles.collection} ${styles.gameShelf}`}>
             {games.map(({ title, kind, slug, cover }) => (
               <a key={slug} href={`/games/${slug}`}>
                 <div className={styles.cover}>

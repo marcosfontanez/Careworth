@@ -46,7 +46,28 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: `${base}/`, images: [`${base}/home/pulseverse.jpg`] },
     { url: `${base}/music`, images: [`${base}/music/songbirds.webp`] },
-    { url: `${base}/games`, lastModified: "2026-12-24", images: [`${media}/sanctuary.webp`] },
+    { url: `${base}/games`, lastModified: "2026-12-29", images: [`${media}/sanctuary.webp`] },
+    {
+      url: `${base}/games/oops-lost-and-found`,
+      lastModified: "2026-12-29",
+      images: [`${media}/oops/cover.webp`, `${media}/oops/battle.webp`, `${media}/oops/post.webp`],
+      videos: [
+        {
+          title: "OOPS! Lost and Found – The Missing Minute",
+          description: "A talking backpack reports a missing child at Bellwick Station.",
+          thumbnail_loc: `${media}/oops/opening.webp`,
+          content_loc: `${media}/oops/opening.mp4`,
+          duration: 32,
+        },
+        {
+          title: "OOPS! Lost and Found – Case 01",
+          description: "Link and pop stickers to win three stars against Latchling.",
+          thumbnail_loc: `${media}/oops/gameplay-poster.jpg`,
+          content_loc: `${media}/oops/gameplay.mp4`,
+          duration: 14,
+        },
+      ],
+    },
     { url: `${base}/games/lexisphere`, lastModified: "2026-12-24", images: [`${media}/lexisphere.webp`] },
     { url: `${base}/games/magnetlings`, lastModified: "2026-12-24", images: [`${media}/magnetlings.webp`] },
     {

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 const routes = [
-  "/", "/games", "/music", "/games/kid-niki", "/games/lexisphere", "/games/magnetlings",
+  "/", "/games", "/music", "/games/oops-lost-and-found", "/games/kid-niki", "/games/lexisphere", "/games/magnetlings",
   "/games/kid-niki/trailer", "/games/kid-niki/arcade-nes-guide", "/games/kid-niki/support", "/games/kid-niki/privacy",
 ];
 const destinations = [

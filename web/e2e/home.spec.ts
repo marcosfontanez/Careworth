@@ -15,7 +15,7 @@ test("the root is the PulseVerse homepage and both sections link back", async ({
   await expect(nav.getByRole("link", { name: "Games" })).toHaveAttribute("href", "/games");
   await expect(nav.getByRole("link", { name: "Music" })).toHaveAttribute("href", "/music");
   await expect(main.locator("iframe")).toHaveCount(0);
-  for (const game of ["kid-niki", "lexisphere", "magnetlings"]) {
+  for (const game of ["oops-lost-and-found", "kid-niki", "lexisphere", "magnetlings"]) {
     await expect(page.getByRole("region", { name: "Featured games" }).locator(`a[href="/games/${game}"]`)).toBeVisible();
   }
   const featuredMusic = page.getByRole("region", { name: "Featured music" });

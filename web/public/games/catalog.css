@@ -24,6 +24,27 @@
 .tile-copy .button:hover { background: #c6f8ff; }
 .tile-copy .text-link { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; color: #eef2ff; font-size: .88rem; }
 .tile-copy .text-link span { color: var(--aqua); margin: 0; }
+.bellwick {
+  grid-column: 1 / -1;
+  align-items: center;
+  background: radial-gradient(ellipse at 45% 0, #204663, transparent 68%), #101838;
+  border-color: #475884;
+}
+.bellwick .tile-art { width: 100%; }
+.bellwick .kicker, .bellwick .text-link span { color: var(--gold); }
+.bellwick .button { background: var(--gold); }
+.bellwick .button:hover { background: #ffedbf; }
+.bellwick .tile-copy { width: 100%; }
+.bellwick .tile-copy h3 { font-size: clamp(1.65rem, 3.25vw, 2.9rem); }
+.bellwick .tile-copy .actions { margin-top: 0; flex-flow: row wrap; gap: 8px 24px; align-items: center; }
+.bellwick .actions .button { width: auto; }
+.bellwick .actions .text-link { gap: 10px; min-height: 44px; }
+@media (min-width: 761px) {
+  .bellwick { flex-direction: row; }
+  .bellwick .tile-art { width: 49%; }
+  .bellwick .tile-copy { padding: clamp(18px, 3vw, 46px); }
+  .bellwick .tile-copy .kicker { min-height: 0; }
+}
 .title-page {
   display: grid;
   grid-template-columns: .92fr 1.08fr;

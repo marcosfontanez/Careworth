@@ -5,6 +5,7 @@ const marketingPaths = [
   "/",
   "/music",
   "/games",
+  "/games/oops-lost-and-found",
   "/games/lexisphere",
   "/games/magnetlings",
   "/games/kid-niki",
