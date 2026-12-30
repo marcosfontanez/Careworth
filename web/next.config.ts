@@ -68,6 +68,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/games/index.html", destination: "/games", permanent: true },
+      { source: "/games/oops-lost-and-found-privacy.html", destination: "/games/oops-lost-and-found/privacy", permanent: true },
       { source: "/games/oops-lost-and-found.html", destination: "/games/oops-lost-and-found", permanent: true },
       { source: "/games/kid-niki.html", destination: "/games/kid-niki", permanent: true },
       { source: "/games/kid-niki-trailer.html", destination: "/games/kid-niki/trailer", permanent: true },
@@ -90,6 +91,7 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       { source: "/games", destination: "/games/index.html" },
+      { source: "/games/oops-lost-and-found/privacy", destination: "/games/oops-lost-and-found-privacy.html" },
       { source: "/games/oops-lost-and-found", destination: "/games/oops-lost-and-found.html" },
       { source: "/games/lexisphere", destination: "/games/lexisphere.html" },
       { source: "/games/magnetlings", destination: "/games/magnetlings.html" },

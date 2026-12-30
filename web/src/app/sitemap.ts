@@ -49,7 +49,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${base}/games`, lastModified: "2026-12-30", images: [`${media}/oops/cover.webp`] },
     {
       url: `${base}/games/oops-lost-and-found`,
-      lastModified: "2026-12-29",
+      lastModified: "2026-12-30",
       images: [`${media}/oops/cover.webp`, `${media}/oops/battle.webp`, `${media}/oops/post.webp`],
       videos: [
         {
@@ -68,6 +68,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
         },
       ],
     },
+    { url: `${base}/games/oops-lost-and-found/privacy`, lastModified: "2026-12-30" },
     { url: `${base}/games/lexisphere`, lastModified: "2026-12-24", images: [`${media}/lexisphere.webp`] },
     { url: `${base}/games/magnetlings`, lastModified: "2026-12-24", images: [`${media}/magnetlings.webp`] },
     {
