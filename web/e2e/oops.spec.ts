@@ -16,9 +16,16 @@ test("catalog preview opens the private beta page and both films play on request
     if (/\.(mp4|mp3)$/.test(request.url())) media.push(request.url());
   });
   await page.goto("/games");
+  const featured = page.getByRole("region", { name, exact: true });
+  await expect(featured.getByRole("heading", { level: 1, name })).toBeInViewport();
+  await expect(featured).toContainText("Featured game");
+  await expect(featured.getByRole("link", { name: "See gameplay" })).toHaveAttribute("href", route + "#gameplay");
+  await expect(page.getByRole("article")).toHaveCount(4);
+  await expect(page.getByRole("link", { name: "Watch trailer", exact: true })).toHaveAttribute("href", "/games/kid-niki/trailer");
   const card = page.locator("article").filter({ has: page.getByRole("heading", { name, exact: true }) });
   await expect(card).toContainText(/private beta/i);
-  await card.getByRole("link", { name: "Explore OOPS!", exact: true }).click();
+  await expect(card.getByRole("link", { name: "Explore OOPS!", exact: true })).toHaveAttribute("href", route);
+  await featured.getByRole("link", { name: "Explore OOPS!", exact: true }).click();
   await expect(page).toHaveURL(route);
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
   await expect(page.locator('main a[href$=".exe"], main a[download]')).toHaveCount(0);

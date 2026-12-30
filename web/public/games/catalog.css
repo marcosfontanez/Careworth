@@ -1,6 +1,6 @@
 .game-library { padding-block: clamp(32px, 3.75vw, 60px) clamp(46px, 5vw, 80px); }
 .game-library h2 { margin-bottom: 24px; }
-.game-tiles { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(16px,2vw,26px); }
+.game-tiles { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: clamp(16px,2vw,26px); }
 .game-tile {
   display: flex;
   flex-direction: column;
@@ -24,26 +24,54 @@
 .tile-copy .button:hover { background: #c6f8ff; }
 .tile-copy .text-link { display: inline-flex; align-items: center; gap: 5px; min-height: 40px; color: #eef2ff; font-size: .88rem; }
 .tile-copy .text-link span { color: var(--aqua); margin: 0; }
-.bellwick {
-  grid-column: 1 / -1;
-  align-items: center;
-  background: radial-gradient(ellipse at 45% 0, #204663, transparent 68%), #101838;
-  border-color: #475884;
+.hero.bellwick {
+  overflow: clip;
+  background: #091832 url("/games/media/oops/station.webp") center 32% / cover;
 }
-.bellwick .tile-art { width: 100%; }
-.bellwick .kicker, .bellwick .text-link span { color: var(--gold); }
-.bellwick .button { background: var(--gold); }
-.bellwick .button:hover { background: #ffedbf; }
-.bellwick .tile-copy { width: 100%; }
-.bellwick .tile-copy h3 { font-size: clamp(1.65rem, 3.25vw, 2.9rem); }
-.bellwick .tile-copy .actions { margin-top: 0; flex-flow: row wrap; gap: 8px 24px; align-items: center; }
-.bellwick .actions .button { width: auto; }
-.bellwick .actions .text-link { gap: 10px; min-height: 44px; }
-@media (min-width: 761px) {
-  .bellwick { flex-direction: row; }
-  .bellwick .tile-art { width: 49%; }
-  .bellwick .tile-copy { padding: clamp(18px, 3vw, 46px); }
-  .bellwick .tile-copy .kicker { min-height: 0; }
+.bellwick::before {
+  background: linear-gradient(0deg, var(--night), transparent 25%),
+    linear-gradient(90deg, #040720ee 0%, #070c2bcd 29%, #05081b26 68%, transparent);
+}
+.bellwick-stage {
+  display: grid;
+  grid-template-columns: 44% 53%;
+  column-gap: 3%;
+  align-content: center;
+  padding-block: clamp(30px, 3.5vw, 56px);
+}
+.bellwick .kicker { margin: 0; color: #ffe193; }
+.bellwick h1 { width: min(95%, 450px); margin: 12px 0 0 -1%; }
+.bellwick h1 img { width: 100%; height: auto; display: block; }
+.bellwick .pitch { margin: 16px 0 24px; max-width: 43ch; text-wrap: pretty; }
+.bellwick strong { color: #ffe193; }
+.bellwick-cast {
+  grid-area: 1 / 2 / 5;
+  align-self: center;
+  position: relative;
+  aspect-ratio: 1.5;
+  background: radial-gradient(ellipse, #ffea98b0, transparent 68%);
+}
+.bellwick-cast img {
+  position: absolute;
+  filter: drop-shadow(0 5px #210c3c99) drop-shadow(0 9px 9px #0a072d66);
+}
+.bellwick-cast .tick { width: 32%; left: 12%; top: 0; rotate: -15deg; }
+.bellwick-cast .drizzle { width: 37%; right: 9%; top: -5%; rotate: 12deg; }
+.bellwick-cast .lefty { width: 34%; left: -3%; bottom: 4%; rotate: -18deg; }
+.bellwick-cast .mitt { width: 33%; right: -1%; bottom: 3%; rotate: 15deg; }
+.bellwick-cast .zip { width: 51%; left: 24%; bottom: -3%; rotate: 3deg; }
+@media (min-width: 731px) and (max-width: 950px) {
+  .bellwick .button { font-size: .85rem; padding-inline: .8rem; }
+  .bellwick .kicker { font-size: .66rem; letter-spacing: .1em; }
+}
+@media (max-width: 730px) {
+  .bellwick::before { background: linear-gradient(#060d2ba6, transparent 29%, #070a2933 50%, var(--night) 78%); }
+  .bellwick-stage { max-width: 460px; grid-template-columns: 100%; text-align: center; justify-items: center; padding-block: 20px 18px; }
+  .bellwick .kicker { font-size: clamp(.6rem, 2.5vw, .7rem); letter-spacing: .1em; }
+  .bellwick h1 { width: min(78%, 300px); margin: 10px 0 0; }
+  .bellwick-cast { grid-area: auto; width: 93%; max-width: 365px; }
+  .bellwick .pitch { max-width: 36ch; margin: 16px 0; font-size: 1rem; text-wrap: balance; }
+  .bellwick .actions { justify-content: center; }
 }
 .title-page {
   display: grid;
@@ -60,11 +88,12 @@ main:has(.title-page) { background: radial-gradient(ellipse at 78% 45%, #162a684
 .title-page img { border: 1px solid #4a567b; border-radius: 20px; box-shadow: 0 25px 70px #000628; }
 .title-page .primary { background: var(--aqua); border-color: transparent; }
 .title-page .primary:hover { background: white; }
-@media (min-width: 761px) and (max-width: 1149px) {
-  .tile-copy .actions { flex-direction: column; align-items: start; gap: 4px; }
+@media (min-width: 1190px) {
+  .game-tiles { grid-template-columns: repeat(4, minmax(0,1fr)); gap: 18px; }
+  .tile-copy { padding: 18px; }
+  .tile-copy h3 { font-size: clamp(1.27rem, 1.65vw, 1.5rem); }
+  .tile-copy .actions { flex-direction: column; gap: 4px; }
   .tile-copy .button { width: 100%; }
-  .tile-copy .text-link { align-self: center; }
-  .tile-copy .kicker { min-height: 2.1rem; }
 }
 @media (max-width: 760px) {
   .game-tiles, .title-page { grid-template-columns: minmax(0,1fr); }
@@ -85,9 +114,10 @@ main:has(.title-page) { background: radial-gradient(ellipse at 78% 45%, #162a684
 
 .tile-copy .store-links { display:flex; flex-wrap:wrap; gap:4px 20px; margin-top:12px; padding-top:6px; border-top:1px solid var(--line); }
 .tile-copy .store-links .text-link { color:var(--aqua); min-height:44px; }
-@media (min-width: 761px) and (max-width: 1149px) {
-  .tile-copy .lexi-stores { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .tile-copy .lexi-stores .text-link { justify-content: center; text-align: center; line-height: 1.3; }
+.tile-copy .store-links span { display: flex; align-items: center; min-height: 44px; color: var(--gold); font-size: .88rem; font-weight: 600; }
+@media (min-width: 1190px) {
+  .tile-copy .store-links { justify-content: space-evenly; gap: 6px; }
+  .tile-copy .store-links .text-link { flex: 1; justify-content: center; text-align: center; line-height: 1.3; }
 }
 .title-page .actions { margin-bottom:10px; }
 .title-page .official { display:inline-flex; gap:.45em; align-items:center; min-height:44px; color:var(--aqua); font-size:.9rem; }

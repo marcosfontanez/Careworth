@@ -46,7 +46,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: `${base}/`, images: [`${base}/home/pulseverse.jpg`] },
     { url: `${base}/music`, images: [`${base}/music/songbirds.webp`] },
-    { url: `${base}/games`, lastModified: "2026-12-29", images: [`${media}/sanctuary.webp`] },
+    { url: `${base}/games`, lastModified: "2026-12-30", images: [`${media}/oops/cover.webp`] },
     {
       url: `${base}/games/oops-lost-and-found`,
       lastModified: "2026-12-29",
